@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>КИНО — каталог фильмов и сериалов</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a09">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="КИНО">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0a09'/%3E%3Cpath d='M11 8l13 8-13 8z' fill='%23e2a75f'/%3E%3C/svg%3E">
+<style>
+/* ============================================================
+   ТОКЕНЫ. Один нейтральный тёплый ряд + один акцент.
+   Акцент — только на главном действии и активном состоянии.
+   ============================================================ */
+:root{
+  --bg:#0b0a09;
+  --s1:#12100d;
+  --s2:#17130f;
+  --line:#2a241d;
+  --line2:#3a3229;
+  --dim:#8d8378;
+  --dim2:#a89d90;
+  --txt:#efe8dd;
+  --acc:#e2a75f;
+  --acc-ink:#14100c;
+
+  --r:2px;
+  --gut:16px;
+
+  --fs-1:12px;
+  --fs-2:14px;
+  --fs-3:16px;
+  --fs-4:21px;
+  --fs-5:24px;
+
+  --f-sans:"Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --f-serif:Georgia,"Times New Roman","PT Serif",serif;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--txt);
+  font:var(--fs-3)/1.5 var(--f-sans);
+  -webkit-font-smoothing:antialiased;
+  padding-bottom:calc(76px + env(safe-area-inset-bottom));
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+img{display:block}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.hide{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- шапка ---------- */
+.hdr{
+  position:sticky;top:0;z-index:10;background:var(--bg);
+  padding:calc(env(safe-area-inset-top) + 16px) 0 16px;
+  border-bottom:1px solid var(--line);
+}
+.hdr-in,main,.nav-in{width:100%;max-width:600px;margin:0 auto;padding-left:var(--gut);padding-right:var(--gut)}
+.hdr-in{display:block}
+.hdr-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.wordmark{font-family:var(--f-serif);font-size:var(--fs-4);line-height:1;letter-spacing:.26em;margin:0;font-weight:400}
+.wordmark .ch{font-family:var(--f-sans);font-size:var(--fs-1);letter-spacing:.18em;color:var(--dim);margin-left:12px;vertical-align:2px}
+.field{display:flex;align-items:center;gap:8px;margin-top:16px;padding-bottom:8px;border-bottom:1px solid var(--line2)}
+.field svg{flex:none;color:var(--dim)}
+.field input{
+  flex:1;min-width:0;background:none;border:0;outline:0;color:var(--txt);
+  font:var(--fs-3)/1.4 var(--f-sans);padding:2px 0;
+}
+.field input::placeholder{color:var(--dim)}
+.field input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none}
+.field:focus-within{border-bottom-color:var(--acc)}
+.field-x{width:32px;height:32px;display:grid;place-items:center;color:var(--dim);margin:-4px -8px -4px 0}
+
+/* ---------- кнопки ---------- */
+.cta{
+  width:100%;height:48px;display:inline-flex;align-items:center;justify-content:center;gap:12px;
+  background:var(--acc);color:var(--acc-ink);border-radius:var(--r);
+  font-size:var(--fs-3);font-weight:600;
+}
+.cta:active{background:#c98f4a}
+.btn2{
+  height:44px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid var(--line2);border-radius:var(--r);font-size:var(--fs-2);color:var(--txt);
+}
+.btn2:active{background:var(--s2)}
+.ibtn{
+  width:40px;height:40px;display:grid;place-items:center;
+  border:1px solid var(--line);border-radius:var(--r);color:var(--txt);
+}
+.ibtn[aria-pressed="true"]{color:var(--acc);border-color:var(--acc)}
+.link{font-size:var(--fs-2);color:var(--dim)}
+
+/* ---------- главный экран ---------- */
+main{padding-top:16px;padding-bottom:32px}
+.hero{position:relative;border-radius:var(--r);overflow:hidden;background:var(--s2);display:block;width:100%;text-align:left}
+.hero-media{display:block;aspect-ratio:16/9;background:linear-gradient(165deg,#2a2118,#14100c 70%) center/cover no-repeat}
+.hero-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,10,9,0) 38%,rgba(11,10,9,.9) 100%)}
+.hero-body{position:absolute;left:16px;right:16px;bottom:14px}
+.kicker{display:block;font-size:var(--fs-1);letter-spacing:.18em;text-transform:uppercase;color:var(--acc)}
+.hero-title{display:block;font-family:var(--f-serif);font-size:var(--fs-5);font-weight:400;line-height:1.15;margin:8px 0 4px}
+.hero .sub{font-size:var(--fs-2);color:#c9c0b4}
+#resume .cta{margin-top:12px}
+
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:32px 0 16px}
+.sec h2{font-family:var(--f-serif);font-size:var(--fs-4);font-weight:400;margin:0;line-height:1.2}
+.count{font-size:var(--fs-2);color:var(--dim)}
+
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px 16px}
+.card{display:block;width:100%;text-align:left}
+.poster{
+  position:relative;display:block;aspect-ratio:2/3;border-radius:var(--r);overflow:hidden;
+  background:linear-gradient(165deg,#2a2118,#14100c 70%);
+}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--f-serif);font-size:56px;color:#7a6d5b}
+.rate{
+  position:absolute;right:0;bottom:0;padding:4px 8px;font-size:var(--fs-1);
+  color:var(--txt);background:rgba(11,10,9,.82);
+}
+.card .t{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  margin-top:12px;font-family:var(--f-serif);font-size:var(--fs-3);line-height:1.25;
+}
+.card .y{display:block;margin-top:4px;font-size:var(--fs-1);color:var(--dim);letter-spacing:.06em}
+
+.msg{
+  grid-column:1/-1;padding:32px 16px;text-align:center;border:1px dashed var(--line);
+  border-radius:var(--r);color:var(--dim);font-size:var(--fs-2);margin:0;
+}
+.sk{aspect-ratio:2/3;border-radius:var(--r);background:var(--s2)}
+.more{
+  width:100%;height:48px;margin-top:24px;border:1px solid var(--line2);
+  border-radius:var(--r);font-size:var(--fs-2);color:var(--txt);
+}
+.more:active{background:var(--s2)}
+
+/* ---------- экран тайтла ---------- */
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
+.pbox{position:relative;aspect-ratio:16/9;background:#000;border-radius:var(--r);overflow:hidden}
+.pbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pcover{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(165deg,#2a2118,#14100c 70%) center/cover no-repeat;width:100%}
+.pcover .play{
+  width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
+  background:var(--acc);color:var(--acc-ink);padding-left:4px;
+}
+.pnores{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:var(--dim);font-size:var(--fs-2);background:var(--s2)}
+
+.tinfo h1{font-family:var(--f-serif);font-size:var(--fs-5);font-weight:400;line-height:1.2;margin:20px 0 10px}
+.tmeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-2);color:var(--dim)}
+.tmeta .dot{width:3px;height:3px;border-radius:50%;background:var(--line2)}
+.tmeta .score{color:var(--txt)}
+.overview{font-size:var(--fs-3);line-height:1.55;color:#c9c0b4;margin:16px 0 0;max-width:60ch}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:20px 0 0;font-size:var(--fs-2)}
+.facts dt{color:var(--dim)}
+.facts dd{margin:0;color:#c9c0b4}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.actions .cta{width:auto;flex:1;min-width:180px;padding:0 20px}
+
+.block{margin-top:32px}
+.h3{font-family:var(--f-serif);font-size:var(--fs-3);font-weight:400;margin:0 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+/* подборки каталога: горизонтальная лента, без скроллбара */
+.feeds{display:flex;gap:8px;overflow-x:auto;margin:24px -16px 0;padding:0 16px 4px;scrollbar-width:none}
+.feeds::-webkit-scrollbar{display:none}
+.feeds button{
+  flex:none;height:36px;padding:0 16px;display:inline-flex;align-items:center;
+  border:1px solid var(--line);border-radius:var(--r);font-size:var(--fs-2);color:var(--dim);white-space:nowrap;
+}
+.feeds button[aria-pressed="true"]{color:var(--acc);border-color:var(--acc)}
+.chip{
+  height:36px;padding:0 16px;display:inline-flex;align-items:center;
+  border:1px solid var(--line);border-radius:var(--r);font-size:var(--fs-2);color:var(--dim);
+}
+.chip[aria-pressed="true"]{color:var(--acc);border-color:var(--acc)}
+.eps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:12px}
+.eps button{
+  height:44px;display:grid;place-items:center;font-size:var(--fs-2);color:var(--dim);
+  border:1px solid var(--line);border-radius:var(--r);
+}
+.eps button.done{color:var(--dim2);border-style:dashed}
+.eps button.on{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+
+/* ---------- нижняя навигация ---------- */
+.nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);
+  border-top:1px solid var(--line);
+  padding:16px 0 calc(16px + env(safe-area-inset-bottom));
+}
+.nav-in{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.nav-tabs{display:flex;align-items:center;gap:28px}
+.nav button{position:relative;font-size:var(--fs-2);color:var(--dim);padding:8px 0}
+.nav button[aria-current="page"]{color:var(--txt)}
+.nav button[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:var(--acc)}
+.nav .tag{font-size:var(--fs-1);line-height:16px;letter-spacing:.16em;color:var(--dim)}
+
+/* ---------- настройки ---------- */
+.hdr-row .ibtn{width:40px;height:40px;flex:none}
+.setup{display:flex;flex-direction:column;gap:8px;margin:0 0 24px;padding:16px;border:1px dashed var(--line2);border-radius:var(--r);background:var(--s1)}
+.setup b{font-family:var(--f-serif);font-size:var(--fs-3);font-weight:400}
+.setup p{font-size:var(--fs-2);color:var(--dim2);margin:0;max-width:52ch}
+.setup .btn2{align-self:flex-start;height:40px}
+.form{display:flex;flex-direction:column;gap:12px;margin-top:16px;max-width:520px}
+.form label{font-size:var(--fs-2);color:var(--dim)}
+.kinput{height:44px;width:100%;padding:0 12px;border:1px solid var(--line2);border-radius:var(--r);background:var(--s1);color:var(--txt);font:var(--fs-2)/1.4 var(--f-sans);outline:0}
+.kinput:focus{border-color:var(--acc)}
+.kinput::placeholder{color:var(--dim)}
+.form .cta{width:auto;align-self:flex-start;padding:0 24px}
+.note{font-size:var(--fs-2);margin:12px 0 0;color:var(--dim2);min-height:20px}
+.note.ok{color:var(--acc)}
+.note.bad{color:#c98a6a}
+.hint{font-size:var(--fs-2);line-height:1.55;color:var(--dim2);margin:0;max-width:56ch}
+.hint a{color:var(--txt);text-decoration:underline;text-underline-offset:3px}
+.status{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:var(--fs-2);color:var(--dim)}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--line2);flex:none}
+.status i.on{background:var(--acc)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* на широком экране сетка не растягивает постеры в пол-экрана */
+@media (min-width:520px){
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .eps{grid-template-columns:repeat(8,1fr)}
+}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hdr-in">
+    <div class="hdr-row">
+      <div class="wordmark">КИНО<span class="ch">CH-01</span></div>
+      <button class="ibtn" id="setBtn" data-act="settings" type="button" aria-label="Настройки">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 000-3l1.6-1.2-1.8-3-1.9.7a7.6 7.6 0 00-2.6-1.5L14.4 3h-3.6l-.3 2.5a7.6 7.6 0 00-2.6 1.5l-1.9-.7-1.8 3 1.6 1.2a7.6 7.6 0 000 3l-1.6 1.2 1.8 3 1.9-.7a7.6 7.6 0 002.6 1.5l.3 2.5h3.6l.3-2.5a7.6 7.6 0 002.6-1.5l1.9.7 1.8-3z" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <label class="field">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5" stroke-linecap="round"/></svg>
+      <input id="q" type="search" placeholder="Фильм, сериал, название" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Поиск по каталогу">
+      <button id="qc" class="field-x hide" type="button" aria-label="Очистить поиск">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg>
+      </button>
+    </label>
+  </div>
+</header>
+
+<main>
+  <section id="v-catalog">
+    <div id="setup"></div>
+    <div id="resume"></div>
+    <div id="feeds" class="feeds hide" role="group" aria-label="Подборки"></div>
+    <div class="sec">
+      <h2 id="ctitle">Популярное</h2>
+      <span class="count" id="count"></span>
+    </div>
+    <div class="grid" id="grid" aria-live="polite"></div>
+    <button class="more hide" id="more" type="button">Показать ещё</button>
+    <button class="more hide" id="retry" type="button">Повторить запрос</button>
+  </section>
+
+  <section id="v-history" class="hide">
+    <div class="sec"><h2>История</h2><span class="count" id="hcount"></span></div>
+    <div class="grid" id="gh"></div>
+    <div class="actions"><button class="btn2" id="clrH" type="button">Очистить историю</button></div>
+  </section>
+
+  <section id="v-fav" class="hide">
+    <div class="sec"><h2>Избранное</h2><span class="count" id="fcount"></span></div>
+    <div class="grid" id="gf"></div>
+  </section>
+
+  <section id="v-title" class="hide">
+    <div class="toolbar">
+      <button class="ibtn" data-act="back" type="button" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="ibtn" id="favBtn" data-act="fav" type="button" aria-pressed="false" aria-label="В избранное">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 4.5l2.35 4.9 5.4.72-3.98 3.72.99 5.36L12 16.7l-4.76 2.5.99-5.36L4.25 10.1l5.4-.72z" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="pbox" id="pbox"></div>
+    <div id="pmeta"></div>
+  </section>
+  <section id="v-settings" class="hide">
+    <div class="toolbar">
+      <button class="ibtn" data-act="close-settings" type="button" aria-label="Закрыть настройки">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M14 6l-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="sec"><h2>Настройки</h2></div>
+    <form class="form" id="keyForm" autocomplete="off">
+      <label for="keyIn">Ключ TMDB (v3)</label>
+      <input class="kinput" id="keyIn" type="text" inputmode="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="32 символа из аккаунта TMDB">
+      <button class="cta" type="submit">Сохранить</button>
+      <p class="note" id="keyNote" role="status"></p>
+    </form>
+    <p class="hint">Где взять: зарегистрируйся на <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener noreferrer">themoviedb.org</a>,
+      затем <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">Настройки → API</a> → «API Key (v3 auth)».
+      Ключ хранится только у тебя в браузере, отдельно от истории просмотров.</p>
+    <div class="status"><i id="keyDot"></i><span id="keyState">Демо-режим: ключ не задан</span></div>
+    <div class="actions">
+      <button class="btn2" id="keyClear" type="button">Удалить ключ</button>
+    </div>
+    <p class="hint" style="margin-top:24px">Без ключа сайт показывает демонстрационный каталог: интерфейс, серии и плеер работают, но данные ненастоящие.</p>
+  </section>
+</main>
+
+<nav class="nav" aria-label="Разделы">
+  <div class="nav-in">
+    <div class="nav-tabs">
+      <button data-tab="catalog" type="button" aria-current="page">Каталог</button>
+      <button data-tab="history" type="button">История</button>
+      <button data-tab="fav" type="button">Избранное</button>
+    </div>
+    <span class="tag">LOCAL DB</span>
+  </div>
+</nav>
+
+<script>
+"use strict";
+
+/* ============================================================
+   CONFIG — весь конфиг здесь, больше нигде ничего не правим.
+   ============================================================ */
+const CONFIG = {
+  /* --- источник каталога: TMDB v3 --- */
+  TMDB_KEY: "",                          // ПУСТО намеренно: ключ вводится в «Настройках» и живёт отдельно от kino_db_v1
+  TMDB_KEY_STORAGE: "kino_tmdb_key",     // сюда пишется ключ из экрана настроек
+  TMDB_API: "https://api.themoviedb.org/3",
+  TMDB_IMG: "https://image.tmdb.org/t/p/",
+  TMDB_KEY_URL: "https://www.themoviedb.org/settings/api",  // где взять ключ
+  LANG: "ru-RU",
+  REGION: "RU",
+  DEBOUNCE_MS: 400,
+
+  STORAGE_KEY: "kino_db_v1",             // НЕ менять: структура БД зафиксирована
+
+  /* --- плеер --- */
+  // sandbox намеренно оставлен; не убирать без отдельной просьбы
+  SANDBOX: "allow-scripts allow-same-origin allow-presentation allow-fullscreen",
+  // {tmdb_id} {imdb_id} {season} {episode}
+  PLAYERS: [
+    { name: "SRC-1", movie: "https://player.example/movie/{tmdb_id}", tv: "https://player.example/tv/{tmdb_id}?s={season}&e={episode}" },
+    { name: "SRC-2", movie: "https://player2.example/embed/{imdb_id}", tv: "https://player2.example/embed/{imdb_id}/{season}-{episode}" }
+  ],
+
+  /* --- СЛОТ ПОД ДОПОЛНИТЕЛЬНЫЙ API (необязательно) ---------------------
+     Каталог и карточки уже живут на TMDB. Если появится свой источник —
+     заполняем только это и зовём extra(path, params):
+       BASE        — корень, например "https://api.mysite.dev/v1"
+       KEY         — ключ/токен
+       AUTH_HEADER — заголовок авторизации ("" — не отправлять)
+       KEY_PARAM   — имя query-параметра для ключа ("" — не отправлять)
+       PATHS       — пути: catalog / search / title
+     ---------------------------------------------------------------------- */
+  EXTRA_API: {
+    BASE: "",
+    KEY: "",
+    AUTH_HEADER: "Authorization",
+    AUTH_PREFIX: "Bearer ",
+    KEY_PARAM: "",
+    PATHS: { catalog: "", search: "", title: "" }
+  },
+
+  /* --- сеть --- */
+  NET: { TIMEOUT_MS: 12000, CACHE_TTL_MS: 300000, MAX_PAGES: 20 }
+};
+
+/* ------------------------------------------------------------
+   Каталог. Вкладки синхронизированы с патчами 2025: /discover
+   с регионом REGION и прокси-изображениями (poster.thumb_url),
+   вместо устаревшего /trending/all/week.
+   ------------------------------------------------------------ */
+const FEEDS = [
+  { id: "popular", label: "Популярное", path: "/discover/movie", params: { sort_by: "popularity.desc", "vote_count.gte": 50 } },
+  { id: "top", label: "Топ фильмов", path: "/discover/movie", params: { sort_by: "vote_average.desc", "vote_count.gte": 300 } },
+  { id: "tv", label: "Сериалы", path: "/discover/tv", params: { sort_by: "popularity.desc", "vote_count.gte": 20 } },
+  { id: "soon", label: "Скоро", path: "/discover/movie", params: { sort_by: "primary_release_date.asc", "primary_release_date.gte": "today", with_release_type: "2|3" } }
+];
+const ORIGIN = (() => { try { return location.origin; } catch (e) { return "null"; } })();
+/* текущая подборка каталога (id из FEEDS) */
+const feed = { id: FEEDS[0].id };
+
+/* ============================================================
+   Ключ TMDB. Приоритет: значение, введённое в «Настройках»
+   (отдельный localStorage-ключ), затем CONFIG.TMDB_KEY.
+   kino_db_v1 не трогаем — это только каталог просмотров.
+   ============================================================ */
+function savedKey() {
+  try { return localStorage.getItem(CONFIG.TMDB_KEY_STORAGE) || ""; } catch (e) { return ""; }
+}
+function storeKey(v) {
+  try {
+    const k = String(v || "").trim();
+    if (k) localStorage.setItem(CONFIG.TMDB_KEY_STORAGE, k);
+    else localStorage.removeItem(CONFIG.TMDB_KEY_STORAGE);
+  } catch (e) {}
+  CONFIG.TMDB_KEY = String(v || "").trim();
+  revalidateDemo();
+}
+function revalidateDemo() { DEMO = !CONFIG.TMDB_KEY; }
+
+CONFIG.TMDB_KEY = savedKey() || CONFIG.TMDB_KEY;
+let DEMO = !CONFIG.TMDB_KEY;
+
+/* ============================================================
+   Демо-данные (режим без ключа)
+   ============================================================ */
+const DEMO_SEASONS = [{ n: 1, eps: 8 }, { n: 2, eps: 6 }];
+const DEMO_ITEMS = [
+  { id: 1, type: "movie", title: "Тест-фильм 01", year: "2003", rating: 7.4, poster: "", overview: "Демо-данные: интерфейс работает без ключа TMDB." },
+  { id: 2, type: "tv", title: "Тест-сериал 02", year: "2005", rating: 8.1, poster: "", overview: "Демо-сериал с двумя сезонами и шестью сериями.", seasons: DEMO_SEASONS },
+  { id: 3, type: "movie", title: "Тест-фильм 03", year: "2001", rating: 6.2, poster: "", overview: "Демо-данные." },
+  { id: 4, type: "tv", title: "Тест-сериал 04", year: "2007", rating: 7.9, poster: "", overview: "Демо-сериал.", seasons: DEMO_SEASONS },
+  { id: 5, type: "movie", title: "Тест-фильм 05", year: "2004", rating: 5.8, poster: "", overview: "Демо-данные." },
+  { id: 6, type: "movie", title: "Тест-фильм 06", year: "2002", rating: 8.4, poster: "", overview: "Демо-данные." }
+];
+
+/* ============================================================
+   Утилиты
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const key = it => it.type + ":" + it.id;
+const pad = n => String(n).padStart(2, "0");
+const img = (p, sz) => p ? CONFIG.TMDB_IMG + (sz || "w342") + p : "";
+/* монограмма для тайтлов без постера: «Дюна: часть вторая» → ДЧ */
+const mono = t => {
+  const words = String(t || "").replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean).slice(0, 2);
+  return words.map(w => Array.from(w)[0]).join("").toUpperCase() || "?";
+};
+const plural = (n, one, few, many) => {
+  const m = n % 100, k = n % 10;
+  if (m > 10 && m < 20) return many;
+  if (k === 1) return one;
+  if (k > 1 && k < 5) return few;
+  return many;
+};
+const reg = {}; // key -> тайтл для делегированных кликов
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.4v13.2L19 12z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  star: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 4.5l2.35 4.9 5.4.72-3.98 3.72.99 5.36L12 16.7l-4.76 2.5.99-5.36L4.25 10.1l5.4-.72z" stroke-linejoin="round"/></svg>',
+  starOn: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 4.5l2.35 4.9 5.4.72-3.98 3.72.99 5.36L12 16.7l-4.76 2.5.99-5.36L4.25 10.1l5.4-.72z"/></svg>'
+};
+
+/* ============================================================
+   ХРАНИЛИЩЕ. Структура и ключ неизменны:
+   { history:[], fav:[], watched:{}, last:null }
+   ============================================================ */
+const store = {
+  d: null,
+  load() {
+    try { this.d = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEY)); } catch (e) { this.d = null; }
+    if (!this.d || typeof this.d !== "object") this.d = { history: [], fav: [], watched: {}, last: null };
+    if (!Array.isArray(this.d.history)) this.d.history = [];
+    if (!Array.isArray(this.d.fav)) this.d.fav = [];
+    if (!this.d.watched || typeof this.d.watched !== "object") this.d.watched = {};
+  },
+  save() { try { localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(this.d)); } catch (e) {} }
+};
+
+/* ============================================================
+   API-СЛОЙ
+   request() — единственная точка выхода в сеть: таймаут,
+   человеческие ошибки, JSON-парсинг. Всё остальное — обёртки.
+   ============================================================ */
+class ApiError extends Error {
+  constructor(message, code, status) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code || "unknown";
+    this.status = status || 0;
+  }
+}
+
+function errText(e) {
+  if (!(e instanceof ApiError)) return "Что-то пошло не так. Попробуй ещё раз.";
+  if (e.code === "offline") return "Нет соединения. Проверь сеть и повтори.";
+  if (e.code === "timeout") return "Сервер не ответил вовремя. Повтори запрос.";
+  if (e.code === "parse") return "Сервер вернул неожиданный ответ.";
+  if (e.code === "config") return e.message;
+  if (e.code === "cors") return "Источник не отвечает этому адресу. Открой страницу с http(s), а не двойным щелчком по файлу.";
+  if (e.status === 401) return "Ключ API не принят: проверь ключ в CONFIG.";
+  if (e.status === 404) return "Такого тайтла нет в источнике.";
+  if (e.status === 429) return "Слишком много запросов. Подожди минуту.";
+  if (e.status >= 500) return "Источник недоступен. Попробуй позже.";
+  return "Ошибка запроса" + (e.status ? " (" + e.status + ")" : "") + ".";
+}
+
+async function request(url, opts) {
+  const o = opts || {};
+  const timeout = o.timeout || CONFIG.NET.TIMEOUT_MS;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: o.headers || {}, mode: "cors", cache: "default" });
+    if (!res.ok) throw new ApiError("HTTP " + res.status, "http", res.status);
+    try { return await res.json(); }
+    catch (e) { throw new ApiError("Некорректный JSON", "parse", res.status); }
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    if (e && e.name === "AbortError") throw new ApiError("Таймаут", "timeout");
+    /* file:// и запрещённый CORS приходят сюда же; на localhost редкость */
+    if (ORIGIN === "null") throw new ApiError("file://", "cors");
+    throw new ApiError("Сеть недоступна", "offline");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function tmdbUrl(path, params) {
+  const u = new URL(CONFIG.TMDB_API + path);
+  const q = new URLSearchParams(Object.assign({ api_key: CONFIG.TMDB_KEY, language: CONFIG.LANG }, params || {}));
+  /* убираем пустые параметры, чтобы не мусорить в URL */
+  Array.from(q.keys()).forEach(k => { if (q.get(k) === "" || q.get(k) === "undefined") q.delete(k); });
+  u.search = q.toString();
+  return u.toString();
+}
+function tmdb(path, params) { return request(tmdbUrl(path, params)); }
+
+/* Запрос к твоему собственному API (когда заполнишь CONFIG.EXTRA_API). */
+function extra(path, params) {
+  const A = CONFIG.EXTRA_API;
+  if (!A.BASE) return Promise.reject(new ApiError("CONFIG.EXTRA_API.BASE не задан", "config"));
+  const u = new URL(A.BASE.replace(/\/$/, "") + path);
+  const q = Object.assign({}, params || {});
+  if (A.KEY && A.KEY_PARAM) q[A.KEY_PARAM] = A.KEY;
+  u.search = new URLSearchParams(q);
+  const headers = {};
+  if (A.KEY && A.AUTH_HEADER) headers[A.AUTH_HEADER] = (A.AUTH_PREFIX || "") + A.KEY;
+  return request(u.toString(), { headers });
+}
+
+/* Постер: сначала прокси postfix (poster.thumb_url / avatar), затем стандартная связка size + path. */
+/* Постер: у postfix-API приходит готовый URL (poster.thumb_url / avatar.url),
+   у классического — путь «/abc.jpg» и размер берётся из параметра size. */
+function posterOf(r, size) {
+  const p = r.poster || r.poster_path;
+  if (!p) return "";
+  if (/^https?:\/\//.test(p) || p.charAt(0) === "/") return p;
+  return img(p, size);
+}
+
+/* Нормализация ответа TMDB в форму карточки (та же, что лежит в localStorage).
+   Поддерживает и старый вид (title / media_type), и текущий (name / title / poster.thumb_url). */
+function norm(r, fallbackType) {
+  if (!r || r.id == null) return null;
+  const type = r.media_type || (r.title || r.release_date ? "movie" : "tv") || fallbackType;
+  if (type !== "movie" && type !== "tv") return null;
+  const date = r.release_date || r.first_air_date || r.air_date || "";
+  return {
+    id: r.id,
+    type: type,
+    title: r.title || r.name || r.original_title || r.original_name || "",
+    year: String(date).slice(0, 4),
+    rating: r.vote_average ? Math.round(r.vote_average * 10) / 10 : 0,
+    poster: posterOf(r, "w342"),
+    overview: r.overview || ""
+  };
+}
+
+/* Кэш деталей в памяти: карточку открывают и закрывают по несколько раз. */
+const detailCache = new Map();
+/* смена ключа делает старые ответы неактуальными */
+function cacheClear() { detailCache.clear(); }
+async function titleDetails(type, id) {
+  const k = type + ":" + id + "@" + CONFIG.LANG;
+  const hit = detailCache.get(k);
+  if (hit && Date.now() - hit.at < CONFIG.NET.CACHE_TTL_MS) return hit.v;
+  const v = await tmdb("/" + type + "/" + id, { append_to_response: "external_ids,credits" });
+  detailCache.set(k, { at: Date.now(), v: v });
+  return v;
+}
+
+/* Одна страница каталога. Здесь же точка для EXTRA_API.PATHS.catalog. */
+async function fetchPage(query, page) {
+  if (DEMO) {
+    const list = query ? DEMO_ITEMS.filter(i => i.title.toLowerCase().indexOf(query.toLowerCase()) > -1) : DEMO_ITEMS;
+    return { items: list, pages: 1, total: list.length };
+  }
+  let r;
+  if (query) {
+    r = await tmdb("/search/multi", { query: query, page: page, include_adult: false, region: CONFIG.REGION });
+    r.results = (r.results || []).map(x => norm(x)).filter(Boolean);
+    r.total_results = r.results.length ? r.total_results : 0;
+  } else {
+    const fd = FEEDS.find(x => x.id === feed.id) || FEEDS[0];
+    r = await tmdb(fd.path, Object.assign({ page: page, region: CONFIG.REGION, include_adult: false }, fd.params));
+    const fallback = fd.path.indexOf("/tv") > -1 ? "tv" : "movie";
+    r.results = (r.results || []).map(x => norm(x, fallback)).filter(Boolean);
+  }
+  const items = r.results;
+  return {
+    items: items,
+    pages: Math.min(r.total_pages || 1, CONFIG.NET.MAX_PAGES),
+    total: r.total_results || items.length
+  };
+}
+
+/* ============================================================
+   РЕНДЕР КАРТОЧЕК
+   ============================================================ */
+function card(it) {
+  reg[key(it)] = it;
+  const ph = '<span class="ph">' + esc(mono(it.title)) + "</span>";
+  const poster = it.poster
+    ? '<img src="' + esc(it.poster) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+    : ph;
+  const rate = it.rating ? '<span class="rate">★ ' + it.rating + "</span>" : "";
+  return '<button class="card" type="button" data-k="' + key(it) + '" aria-label="' + esc(it.title) + (it.year ? ", " + esc(it.year) : "") + '">'
+    + '<span class="poster">' + poster + rate + "</span>"
+    + '<span class="t">' + esc(it.title) + "</span>"
+    + '<span class="y">' + esc(it.year || "—") + "</span>"
+    + "</button>";
+}
+const skeleton = () => '<span class="sk"></span>'.repeat(6);
+/* битые постеры не оставляют дырок в сетке */
+document.addEventListener("error", e => {
+  const t = e.target;
+  if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList.contains("poster")) t.remove();
+}, true);
+
+function gridHTML(list, emptyText) {
+  return list.length ? list.map(card).join("") : '<p class="msg">' + esc(emptyText) + "</p>";
+}
+
+/* ============================================================
+   КАТАЛОГ И ПОИСК
+   ============================================================ */
+const cat = { q: "", page: 1, pages: 1, items: [] };
+let seq = 0;
+
+/* вкладки-подборки: показываем только когда есть реальный источник */
+function renderFeeds() {
+  const el = $("#feeds");
+  if (DEMO) { el.innerHTML = ""; el.classList.add("hide"); return; }
+  el.classList.remove("hide");
+  el.innerHTML = FEEDS.map(f =>
+    '<button type="button" data-feed="' + f.id + '" aria-pressed="' + (f.id === feed.id) + '">' + esc(f.label) + "</button>"
+  ).join("");
+}
+$("#feeds").addEventListener("click", e => {
+  const b = e.target.closest("[data-feed]");
+  if (!b || b.dataset.feed === feed.id) return;
+  feed.id = b.dataset.feed;
+  $("#q").value = "";
+  $("#qc").classList.add("hide");
+  renderFeeds();
+  loadCatalog("");
+});
+
+async function loadCatalog(query, append) {
+  const q = (query || "").trim();
+  if (!append || q !== cat.q) { cat.q = q; cat.page = 1; cat.items = []; }
+  const my = ++seq;
+  const grid = $("#grid");
+
+  $("#retry").classList.add("hide");
+  $("#more").classList.add("hide");
+  const fd = FEEDS.find(x => x.id === feed.id) || FEEDS[0];
+  $("#ctitle").textContent = q ? "Поиск" : fd.label;
+  $("#count").textContent = "";
+  if (!append) grid.innerHTML = skeleton();
+
+  try {
+    const data = await fetchPage(q, cat.page);
+    if (my !== seq) return;
+    cat.items = append ? cat.items.concat(data.items) : data.items;
+    cat.pages = data.pages;
+    if (!cat.items.length) {
+      grid.innerHTML = gridHTML([], q ? "Ничего не нашлось. Попробуй другое название." : "Каталог пуст.");
+    } else {
+      grid.innerHTML = cat.items.map(card).join("");
+    }
+    const n = cat.items.length;
+    $("#count").textContent = DEMO
+      ? "демо-режим"
+      : q ? n + " " + plural(n, "результат", "результата", "результатов")
+          : n + " " + plural(n, "тайтл", "тайтла", "тайтлов");
+    const hasMore = !DEMO && cat.page < cat.pages;
+    $("#more").classList.toggle("hide", !hasMore);
+  } catch (e) {
+    if (my !== seq) return;
+    grid.innerHTML = '<p class="msg">' + esc(errText(e))
+      + (e && (e.status === 401) ? ' <button class="btn2" type="button" data-act="open-settings" style="margin-top:12px">Настройки</button>' : "")
+      + "</p>";
+    $("#count").textContent = "";
+    $("#retry").classList.remove("hide");
+  }
+}
+
+let tmr;
+$("#q").addEventListener("input", e => {
+  const v = e.target.value.trim();
+  $("#qc").classList.toggle("hide", !v);
+  clearTimeout(tmr);
+  tmr = setTimeout(() => {
+    if (view !== "catalog") { cur = null; tab = "catalog"; show("catalog"); }
+    loadCatalog(v);
+  }, CONFIG.DEBOUNCE_MS);
+});
+$("#qc").addEventListener("click", () => {
+  $("#q").value = "";
+  $("#qc").classList.add("hide");
+  $("#q").focus();
+  loadCatalog("");
+});
+$("#more").addEventListener("click", () => { cat.page++; loadCatalog(cat.q, true); });
+$("#retry").addEventListener("click", () => loadCatalog(cat.q));
+
+/* клик по любой карточке — открыть тайтл */
+document.addEventListener("click", e => {
+  const c = e.target.closest(".card");
+  if (c && reg[c.dataset.k]) openTitle(reg[c.dataset.k]);
+});
+
+/* ============================================================
+   RESUME — последний открытый тайтл
+   ============================================================ */
+function ago(ts) {
+  if (!ts) return "";
+  const d = (Date.now() - ts) / 864e5;
+  if (d < 1) return "сегодня";
+  if (d < 2) return "вчера";
+  if (d < 30) return Math.floor(d) + " дн. назад";
+  return new Date(ts).toLocaleDateString(CONFIG.LANG, { day: "numeric", month: "short" });
+}
+
+function renderResume() {
+  const l = store.d.last, el = $("#resume");
+  if (!l || l.id == null) { el.innerHTML = ""; return; }
+  reg[key(l)] = l;
+  const sub = l.type === "tv" ? "S" + pad(l.season) + " · E" + pad(l.episode) : "Фильм";
+  const media = l.poster ? ' style="background-image:url(&quot;' + esc(posterOf(l, "w780")) + '&quot;)"' : "";
+  el.innerHTML =
+    '<button class="hero" type="button" data-k="' + key(l) + '" aria-label="Продолжить: ' + esc(l.title) + '">'
+    + '<span class="hero-media"' + media + "></span>"
+    + '<span class="hero-scrim"></span>'
+    + '<span class="hero-body">'
+    + '<span class="kicker">Продолжить</span>'
+    + '<span class="hero-title">' + esc(l.title) + "</span>"
+    + '<span class="sub">' + sub + (l.year ? " · " + esc(l.year) : "") + " · " + esc(ago(l.ts)) + "</span>"
+    + "</span></button>"
+    + '<button class="cta" type="button" data-act="resume">' + ICON.play + "Смотреть</button>";
+}
+
+$("#resume").addEventListener("click", e => {
+  const l = store.d.last;
+  if (!l) return;
+  const b = e.target.closest("[data-act], .hero");
+  if (!b) return;
+  openTitle(l, l.season, l.episode, b.dataset.act === "resume");
+});
+
+/* ============================================================
+   ЭКРАНЫ И НАВИГАЦИЯ
+   ============================================================ */
+let view = "catalog", tab = "catalog", cur = null;
+
+function show(v) {
+  view = v;
+  ["catalog", "history", "fav", "title", "settings"].forEach(n => $("#v-" + n).classList.toggle("hide", n !== v));
+  document.querySelectorAll(".nav button").forEach(b => {
+    const on = v !== "title" && v !== "settings" && b.dataset.tab === tab;
+    if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  if (v === "settings") renderSettings();
+  if (v === "history") {
+    $("#gh").innerHTML = gridHTML(store.d.history, "Пусто. Здесь появятся тайтлы, которые ты открывал.");
+    $("#hcount").textContent = store.d.history.length ? store.d.history.length + " шт." : "";
+    $("#clrH").classList.toggle("hide", !store.d.history.length);
+  }
+  if (v === "fav") {
+    $("#gf").innerHTML = gridHTML(store.d.fav, "Пусто. Добавляй тайтлы кнопкой ☆ на экране фильма.");
+    $("#fcount").textContent = store.d.fav.length ? store.d.fav.length + " шт." : "";
+  }
+  if (v === "catalog") { renderResume(); renderSetupHint(); }
+  scrollTo(0, 0);
+}
+
+document.querySelector(".nav").addEventListener("click", e => {
+  const b = e.target.closest("button[data-tab]");
+  if (!b) return;
+  const t = b.dataset.tab;
+  if (t === tab && view === t) return;
+  tab = t;
+  /* из настроек выходим через историю, чтобы кнопка «назад» вела себя ожидаемо */
+  if (cur || view === "settings") history.back(); else show(tab);
+});
+addEventListener("popstate", () => {
+  cur = null;
+  $("#pbox").innerHTML = "";
+  show(tab);
+});
+
+/* ============================================================
+   НАСТРОЙКИ: ключ TMDB
+   ============================================================ */
+function renderSettings() {
+  const has = !!CONFIG.TMDB_KEY;
+  $("#keyIn").value = CONFIG.TMDB_KEY;
+  $("#keyDot").classList.toggle("on", has);
+  $("#keyState").textContent = has
+    ? "Ключ задан: каталог берётся из TMDB"
+    : "Демо-режим: ключ не задан";
+  $("#keyNote").textContent = "";
+  $("#keyNote").className = "note";
+  $("#keyClear").classList.toggle("hide", !has);
+}
+
+/* подсказка на главном, пока ключа нет */
+function renderSetupHint() {
+  const el = $("#setup");
+  el.innerHTML = DEMO ? setupHint() : "";
+}
+
+/* после сохранения пересобираем всё, что зависит от источника */
+function applyKey() {
+  cacheClear();
+  tab = "catalog"; cur = null;
+  if (view === "settings") history.back(); else show("catalog");
+  renderResume();
+  renderFeeds();
+  renderSetupHint();
+  $("#q").value = ""; $("#qc").classList.add("hide");
+  loadCatalog("");
+}
+
+function validateKey(s) {
+  const k = String(s || "").trim();
+  if (!k) return "Введи ключ.";
+  if (!/^[0-9a-fA-F]{32}$/.test(k)) return "Ключ должен состоять из 32 шестнадцатеричных символов.";
+  return "";
+}
+
+$("#keyForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = $("#keyIn").value.trim();
+  const err = validateKey(v);
+  const note = $("#keyNote");
+  if (err) { note.className = "note bad"; note.textContent = err; return; }
+
+  note.className = "note"; note.textContent = "Проверяю ключ…";
+  try {
+    /* дешёвый запрос: /configuration — если ключ неверный, придёт 401 */
+    await request(tmdbUrl("/configuration", {}).replace(/&?api_key=[^&]*/, "") + "&api_key=" + encodeURIComponent(v));
+    storeKey(v);
+    $("#keyNote").className = "note ok"; $("#keyNote").textContent = "Ключ сохранён, каталог обновлён.";
+    setTimeout(() => applyKey(), 500);
+  } catch (err2) {
+    note.className = "note bad";
+    note.textContent = (err2 && err2.status === 401)
+      ? "TMDB не принял этот ключ."
+      : "Не удалось проверить ключ: " + errText(err2);
+    /* сохраняем всё равно: сеть может вернуться, а ключ верный */
+    storeKey(v);
+    $("#keyClear").classList.remove("hide");
+    $("#keyDot").classList.add("on");
+  }
+});
+
+$("#keyClear").addEventListener("click", () => {
+  storeKey("");
+  renderSettings();
+  applyKey();
+});
+
+$("#setBtn").addEventListener("click", () => {
+  if (view === "settings") { history.back(); return; }
+  history.pushState({ kino: "settings" }, "");
+  show("settings");
+});
+
+function setupHint() {
+  return '<div class="setup">'
+    + "<b>Демо-режим</b>"
+    + "<p>Ключ TMDB не задан, поэтому в каталоге демонстрационные данные. Вставь ключ — и появится настоящий каталог.</p>"
+    + '<button class="btn2" type="button" data-act="open-settings">Открыть настройки</button>'
+    + "</div>";
+}
+$("#v-catalog").addEventListener("click", e => {
+  const b = e.target.closest('[data-act="open-settings"]');
+  if (b) $("#setBtn").click();
+});
+$("#clrH").addEventListener("click", () => {
+  store.d.history = []; store.d.last = null; store.save(); show("history");
+});
+
+/* ============================================================
+   ЭКРАН ТАЙТЛА
+   ============================================================ */
+async function openTitle(it, season, episode, autoplay) {
+  const c = cur = {
+    it: Object.assign({}, it),
+    season: season || 1,
+    episode: episode || 1,
+    src: 0,
+    seasons: [],
+    imdb: "",
+    runtime: 0,
+    director: "",
+    cast: [],
+    playing: false,
+    loadErr: null
+  };
+  history.pushState({ kino: "title" }, "");
+  show("title");
+  resetPlayer();
+  renderTitle();
+
+  try {
+    if (DEMO) {
+      if (it.type === "tv") c.seasons = it.seasons || DEMO_SEASONS;
+      if (it.type === "movie") c.runtime = 0;
+    } else {
+      /* 0:2:0 — отрисовываем части деталей сразу, как приходят */
+      const base = titleDetails(it.type, it.id).then(d => {
+        if (cur !== c) return;
+        c.imdb = (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || "";
+        if (d.overview) c.it.overview = d.overview;
+        if (d.vote_average) c.it.rating = Math.round(d.vote_average * 10) / 10;
+        if (d.runtime) c.runtime = d.runtime;
+        if (it.type === "tv" && Array.isArray(d.seasons)) {
+          c.seasons = d.seasons
+            .filter(s => s.season_number > 0 && s.episode_count > 0)
+            .map(s => ({ n: s.season_number, eps: s.episode_count }));
+        }
+        renderTitle();
+      });
+      /* режиссёр и актёры — отдельным запросом, экран не ждёт */
+      tmdb("/" + it.type + "/" + it.id + "/credits").then(k => {
+        if (cur !== c) return;
+        c.director = (k.crew || []).filter(p => p.job === "Director").map(p => p.name).join(", ");
+        c.cast = (k.cast || []).slice(0, 5).map(p => p.name);
+        renderTitle();
+      }).catch(() => {
+        tmdb("/" + it.type + "/" + it.id + "/aggregate_credits").then(k => {
+          if (cur !== c) return;
+          c.cast = (k.cast || []).slice(0, 5).map(p => p.name).filter(Boolean);
+          renderTitle();
+        }).catch(() => {});
+      });
+      await base;
+      if (cur !== c) return;
+    }
+  } catch (e) {
+    if (cur === c) c.loadErr = e;
+  }
+  if (cur !== c) return;
+  if (it.type === "tv" && !c.seasons.length) c.seasons = [{ n: 1, eps: 12 }];
+  renderTitle();
+  if (autoplay) play();
+}
+
+function resetPlayer() {
+  const it = cur.it;
+  const media = it.poster ? ' style="background-image:url(&quot;' + esc(posterOf(it, "w780")) + '&quot;)"' : "";
+  $("#pbox").innerHTML =
+    '<button class="pcover" type="button" data-act="play" aria-label="Смотреть ' + esc(it.title) + '"' + media + ">"
+    + '<span class="play">' + ICON.play + "</span></button>";
+}
+
+const wkey = () => cur.season + "-" + cur.episode;
+
+function renderTitle() {
+  if (!cur) return;
+  const it = cur.it, k = key(it), isTv = it.type === "tv";
+  const watched = store.d.watched[k] || {};
+  const fav = store.d.fav.some(x => key(x) === k);
+
+  const favBtn = $("#favBtn");
+  favBtn.setAttribute("aria-pressed", fav ? "true" : "false");
+  favBtn.setAttribute("aria-label", fav ? "Убрать из избранного" : "Добавить в избранное");
+  favBtn.innerHTML = fav ? ICON.starOn : ICON.star;
+
+  const meta = ['<span>' + esc(it.year || "—") + "</span>", "<span>" + (isTv ? "Сериал" : "Фильм") + "</span>"];
+  if (it.rating) meta.push('<span class="score">★ ' + it.rating + "</span>");
+  if (cur.runtime) meta.push("<span>" + cur.runtime + " мин</span>");
+  if (isTv) meta.push("<span>S" + pad(cur.season) + " · E" + pad(cur.episode) + "</span>");
+
+  let h = '<div class="tinfo">'
+    + "<h1>" + esc(it.title) + "</h1>"
+    + '<div class="tmeta">' + meta.join('<span class="dot"></span>') + "</div>"
+    + '<div class="actions"><button class="cta" type="button" data-act="play">' + ICON.play
+    + "Смотреть" + (isTv ? " · " + pad(cur.season) + "×" + pad(cur.episode) : "") + "</button></div>"
+    + '<p class="overview">' + esc(it.overview || "Описание пока недоступно.") + "</p>"
+    + (cur.director || cur.cast.length
+      ? '<dl class="facts">'
+        + (cur.director ? "<dt>Режиссёр</dt><dd>" + esc(cur.director) + "</dd>" : "")
+        + (cur.cast.length ? "<dt>В ролях</dt><dd>" + esc(cur.cast.join(", ")) + "</dd>" : "")
+        + "</dl>"
+      : "")
+    + "</div>";
+
+  if (cur.loadErr) {
+    h += '<p class="msg" style="margin-top:24px">' + esc(errText(cur.loadErr)) + "</p>";
+  }
+
+  if (isTv && cur.seasons.length) {
+    const sn = cur.seasons.find(s => s.n === cur.season) || cur.seasons[0];
+    cur.season = sn.n;
+    let seasonsHTML = "";
+    cur.seasons.forEach(s => {
+      seasonsHTML += '<button class="chip" type="button" data-act="season" data-n="' + s.n + '" aria-pressed="' + (s.n === cur.season) + '">Сезон ' + s.n + "</button>";
+    });
+    let epsHTML = "";
+    for (let i = 1; i <= sn.eps; i++) {
+      const isOn = i === cur.episode, isDone = !!watched[sn.n + "-" + i];
+      epsHTML += '<button type="button" data-act="ep" data-e="' + i + '" aria-pressed="' + isOn + '" aria-label="Серия ' + i + '"'
+        + ' class="' + (isOn ? "on" : isDone ? "done" : "") + '">' + i + "</button>";
+    }
+    const done = !!watched[wkey()];
+    h += '<div class="block"><h2 class="h3">Серии</h2>'
+      + '<div class="chips">' + seasonsHTML + "</div>"
+      + '<div class="eps">' + epsHTML + "</div>"
+      + '<div class="actions">'
+      + '<button class="btn2" type="button" data-act="next">Следующая серия</button>'
+      + '<button class="btn2" type="button" data-act="watched" aria-pressed="' + done + '">'
+      + (done ? ICON.check + " Просмотрено" : "Отметить просмотренной") + "</button>"
+      + "</div></div>";
+  }
+
+  const sources = CONFIG.PLAYERS.map((p, i) =>
+    '<button class="chip" type="button" data-act="src" data-i="' + i + '" aria-pressed="' + (i === cur.src) + '">' + esc(p.name) + "</button>"
+  ).join("");
+  h += '<div class="block"><h2 class="h3">Источник</h2><div class="chips">' + sources + "</div></div>";
+
+  $("#pmeta").innerHTML = h;
+}
+
+function play() {
+  if (!cur) return;
+  const p = CONFIG.PLAYERS[cur.src] || CONFIG.PLAYERS[0];
+  const tpl = p ? (cur.it.type === "tv" ? p.tv : p.movie) : "";
+  const box = $("#pbox");
+  const vars = { tmdb_id: cur.it.id, imdb_id: cur.imdb, season: cur.season, episode: cur.episode };
+  const url = String(tpl || "").replace(/\{(\w+)\}/g, (m, n) => {
+    const v = vars[n];
+    return v == null || v === "" ? "" : encodeURIComponent(v);
+  });
+  /* фиксируем «продолжить» даже если источник ещё не настроен */
+  remember();
+  if (!tpl || /\.example\//.test(tpl)) {
+    box.innerHTML = '<p class="pnores">Источник не задан: укажи URL-шаблон в CONFIG.PLAYERS</p>';
+    return;
+  }
+  box.innerHTML = '<iframe src="' + esc(url) + '" title="Плеер" allowfullscreen allow="fullscreen; picture-in-picture" referrerpolicy="no-referrer"'
+    + (CONFIG.SANDBOX ? ' sandbox="' + esc(CONFIG.SANDBOX) + '"' : "") + "></iframe>";
+  cur.playing = true;
+}
+
+function remember() {
+  const it = cur.it, isTv = it.type === "tv";
+  const e = {
+    id: it.id, type: it.type, title: it.title, year: it.year,
+    rating: it.rating, poster: it.poster, overview: it.overview,
+    season: isTv ? cur.season : null,
+    episode: isTv ? cur.episode : null,
+    ts: Date.now()
+  };
+  store.d.history = [e].concat(store.d.history.filter(x => key(x) !== key(it))).slice(0, 100);
+  store.d.last = e;
+  store.save();
+}
+
+function setWatched(v) {
+  const k = key(cur.it);
+  const w = store.d.watched[k] = store.d.watched[k] || {};
+  if (v) w[wkey()] = 1; else delete w[wkey()];
+  store.save();
+}
+
+function nextEpisode() {
+  setWatched(true);
+  const sn = cur.seasons.find(s => s.n === cur.season);
+  if (sn && cur.episode < sn.eps) {
+    cur.episode++;
+  } else {
+    const nx = cur.seasons.find(s => s.n === cur.season + 1);
+    if (!nx) { renderTitle(); return; }
+    cur.season = nx.n;
+    cur.episode = 1;
+  }
+  renderTitle();
+  play();
+}
+
+$("#v-title").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]");
+  if (!b || !cur) return;
+  const a = b.dataset.act;
+  if (a === "back") history.back();
+  else if (a === "play") play();
+  else if (a === "src") { cur.src = +b.dataset.i; renderTitle(); if (cur.playing) play(); }
+  else if (a === "season") { cur.season = +b.dataset.n; cur.episode = 1; renderTitle(); if (cur.playing) play(); }
+  else if (a === "ep") { cur.episode = +b.dataset.e; renderTitle(); play(); }
+  else if (a === "next") nextEpisode();
+  else if (a === "watched") {
+    const w = store.d.watched[key(cur.it)] || {};
+    setWatched(!w[wkey()]);
+    renderTitle();
+  } else if (a === "fav") {
+    const k = key(cur.it);
+    const i = store.d.fav.findIndex(x => key(x) === k);
+    if (i > -1) store.d.fav.splice(i, 1);
+    else store.d.fav.unshift(Object.assign({}, cur.it));
+    store.save();
+    renderTitle();
+  }
+});
+
+/* ============================================================
+   СТАРТ
+   ============================================================ */
+store.load();
+renderResume();
+renderFeeds();
+renderSetupHint();
+loadCatalog("");
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>
