@@ -150,6 +150,16 @@ main{padding-top:16px;padding-bottom:32px}
   background:var(--acc);color:var(--acc-ink);padding-left:4px;
 }
 .pnores{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:var(--dim);font-size:var(--fs-2);background:var(--s2)}
+.pmsg{
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:8px;
+  padding:24px;background:var(--s2);text-align:left;
+}
+.pmsg h3{font-family:var(--f-serif);font-size:var(--fs-3);font-weight:400;margin:0}
+.pmsg p{font-size:var(--fs-2);color:var(--dim2);margin:0;max-width:44ch}
+.pmsg-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.pmsg-actions .btn2{height:40px;font-size:var(--fs-2);text-decoration:none}
+.pmsg--wait{background:rgba(11,10,9,.4);align-items:center;justify-content:center;pointer-events:none}
+.pmsg--wait p{color:var(--dim)}
 
 .tinfo h1{font-family:var(--f-serif);font-size:var(--fs-5);font-weight:400;line-height:1.2;margin:20px 0 10px}
 .tmeta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-2);color:var(--dim)}
@@ -341,11 +351,16 @@ const CONFIG = {
   /* --- плеер --- */
   // sandbox намеренно оставлен; не убирать без отдельной просьбы
   SANDBOX: "allow-scripts allow-same-origin allow-presentation allow-fullscreen",
-  // {tmdb_id} {imdb_id} {season} {episode}
-  PLAYERS: [
-    { name: "SRC-1", movie: "https://player.example/movie/{tmdb_id}", tv: "https://player.example/tv/{tmdb_id}?s={season}&e={episode}" },
-    { name: "SRC-2", movie: "https://player2.example/embed/{imdb_id}", tv: "https://player2.example/embed/{imdb_id}/{season}-{episode}" }
+  // порядок и есть приоритет: sources[0] — основной, остальные — запасные
+  // {tmdbId} {season} {episode}; старые {tmdb_id} {imdb_id} тоже понимаются
+  sources: [
+    {
+      name: "Yapgrid",
+      movie: "https://yapgrid.com/embed/movie/{tmdbId}",
+      tv: "https://yapgrid.com/embed/tv/{tmdbId}/{season}/{episode}"
+    }
   ],
+  PLAYER_LOAD_MS: 12000,                 // ждём загрузку iframe до показа «не загрузился»
 
   /* --- СЛОТ ПОД ДОПОЛНИТЕЛЬНЫЙ API (необязательно) ---------------------
      Каталог и карточки уже живут на TMDB. Если появится свой источник —
@@ -540,10 +555,20 @@ function extra(path, params) {
 /* Постер: у postfix-API приходит готовый URL (poster.thumb_url / avatar.url),
    у классического — путь «/abc.jpg» и размер берётся из параметра size. */
 function posterOf(r, size) {
+  if (!r) return "";
   const p = r.poster || r.poster_path;
-  if (!p) return "";
-  if (/^https?:\/\//.test(p) || p.charAt(0) === "/") return p;
-  return img(p, size);
+  const raw = typeof p === "string" ? p : (p && (p.thumb_url || p.url)) || "";
+  if (raw) {
+    if (/^https?:\/\//.test(raw)) return raw;
+    if (raw.charAt(0) === "/") return img(raw, size);
+    /* пришёл уже с размером, напр. «w342/abc.jpg» */
+    if (/^(w\d+|original)\//.test(raw)) return CONFIG.TMDB_IMG + raw;
+    return img(raw.charAt(0) === "/" ? raw : "/" + raw, size);
+  }
+  /* запасной вариант: маленькие картинки списком */
+  const alt = r.poster_paths || r.images && r.images.posters;
+  if (Array.isArray(alt) && alt.length) return posterOf({ poster: alt[0] }, size);
+  return "";
 }
 
 /* Нормализация ответа TMDB в форму карточки (та же, что лежит в localStorage).
@@ -906,6 +931,10 @@ async function openTitle(it, season, episode, autoplay) {
     director: "",
     cast: [],
     playing: false,
+    playerAsk: false,     // пользователь сам нажал «Смотреть»
+    playerErr: "",        // "" | "noSrc" | "load" | "plError"
+    sourceUrl: "",
+    timer: 0,
     loadErr: null
   };
   history.pushState({ kino: "title" }, "");
@@ -958,6 +987,8 @@ async function openTitle(it, season, episode, autoplay) {
 }
 
 function resetPlayer() {
+  if (cur && cur.timer) { clearTimeout(cur.timer); cur.timer = 0; }
+  if (cur) { cur.playerErr = ""; cur.sourceUrl = ""; }
   const it = cur.it;
   const media = it.poster ? ' style="background-image:url(&quot;' + esc(posterOf(it, "w780")) + '&quot;)"' : "";
   $("#pbox").innerHTML =
@@ -1025,7 +1056,7 @@ function renderTitle() {
       + "</div></div>";
   }
 
-  const sources = CONFIG.PLAYERS.map((p, i) =>
+  const sources = CONFIG.sources.map((p, i) =>
     '<button class="chip" type="button" data-act="src" data-i="' + i + '" aria-pressed="' + (i === cur.src) + '">' + esc(p.name) + "</button>"
   ).join("");
   h += '<div class="block"><h2 class="h3">Источник</h2><div class="chips">' + sources + "</div></div>";
@@ -1033,25 +1064,93 @@ function renderTitle() {
   $("#pmeta").innerHTML = h;
 }
 
-function play() {
-  if (!cur) return;
-  const p = CONFIG.PLAYERS[cur.src] || CONFIG.PLAYERS[0];
-  const tpl = p ? (cur.it.type === "tv" ? p.tv : p.movie) : "";
-  const box = $("#pbox");
-  const vars = { tmdb_id: cur.it.id, imdb_id: cur.imdb, season: cur.season, episode: cur.episode };
+/* {tmdbId} {season} {episode}; старые {tmdb_id} {imdb_id} понимаются.
+   Неизвестный placeholder или пустое значение → url="". */
+function fillTemplate(tpl, it, season, episode) {
+  const vars = {
+    tmdbId: it.id, tmdb_id: it.id, imdb_id: (cur && cur.imdb) || "",
+    season: season, episode: episode
+  };
+  let empty = false;
   const url = String(tpl || "").replace(/\{(\w+)\}/g, (m, n) => {
     const v = vars[n];
-    return v == null || v === "" ? "" : encodeURIComponent(v);
+    if (v == null || v === "") { empty = true; return ""; }
+    return encodeURIComponent(v);
   });
-  /* фиксируем «продолжить» даже если источник ещё не настроен */
-  remember();
-  if (!tpl || /\.example\//.test(tpl)) {
-    box.innerHTML = '<p class="pnores">Источник не задан: укажи URL-шаблон в CONFIG.PLAYERS</p>';
-    return;
-  }
-  box.innerHTML = '<iframe src="' + esc(url) + '" title="Плеер" allowfullscreen allow="fullscreen; picture-in-picture" referrerpolicy="no-referrer"'
-    + (CONFIG.SANDBOX ? ' sandbox="' + esc(CONFIG.SANDBOX) + '"' : "") + "></iframe>";
+  return empty ? "" : url;
+}
+
+/* источник → готовый URL или "" */
+function playerUrl() {
+  const list = CONFIG.sources || CONFIG.PLAYERS || [];
+  const s = list[cur.src] || list[0];
+  if (!s) return "";
+  if (cur.it.type === "tv" && (cur.season < 1 || cur.episode < 1)) return "";
+  return fillTemplate(cur.it.type === "tv" ? s.tv : s.movie, cur.it, cur.season, cur.episode);
+}
+
+const playerBox = html => { $("#pbox").innerHTML = html; };
+
+/* Панель вместо плеера: причина + кнопки. Ничего вне #pbox не трогает. */
+function playerPanel(kind, msg) {
+  const list = CONFIG.sources || CONFIG.PLAYERS || [];
+  $("#pbox").innerHTML =
+    '<div class="pmsg">'
+    + "<h3>" + esc(kind === "noSrc" ? "Источник не задан" : "Плеер не загрузился") + "</h3>"
+    + "<p>" + esc(msg) + "</p>"
+    + '<div class="pmsg-actions">'
+    + (list.length > 1
+      ? '<button class="btn2" type="button" data-act="src-next">Другой источник</button>' : "")
+    + (cur.sourceUrl
+      ? '<a class="btn2" href="' + esc(cur.sourceUrl) + '" target="_blank" rel="noopener noreferrer"'
+        + (CONFIG.SANDBOX ? ' data-nb="1"' : "") + ">Открыть в новой вкладке</a>" : "")
+    + '<button class="btn2" type="button" data-act="retry">Повторить</button>'
+    + "</div></div>";
+}
+
+function playerError(kind) {
+  if (!cur) return;
+  if (cur.timer) { clearTimeout(cur.timer); cur.timer = 0; }
+  cur.playerErr = kind;
+  cur.playing = false;
+  playerPanel(kind, kind === "noSrc"
+    ? "Для этого тайтла в CONFIG.sources нет подходящего шаблона или не хватает {tmdbId}."
+    : "Источник не ответил. Попробуй другой, повторить или открыть во вкладке.");
+  if (kind === "noSrc") remember();
+}
+
+function play() {
+  if (!cur) return;
+  if (cur.timer) { clearTimeout(cur.timer); cur.timer = 0; }
   cur.playing = true;
+  cur.playerAsk = true;
+  cur.playerErr = "";
+  cur.sourceUrl = playerUrl();
+  /* «продолжить» фиксируем даже если источник не настроен */
+  remember();
+
+  if (!cur.sourceUrl) { playerError("noSrc"); return; }
+
+  const frameId = "pl-" + Date.now();
+  playerBox('<iframe id="' + frameId + '" src="' + esc(cur.sourceUrl) + '" title="Плеер"'
+    + ' allowfullscreen allow="autoplay; fullscreen" referrerpolicy="no-referrer"'
+    + (CONFIG.SANDBOX ? ' sandbox="' + esc(CONFIG.SANDBOX) + '"' : "") + "></iframe>"
+    + '<div class="pmsg pmsg--wait" id="' + frameId + '-wait"><p>Загружаем…</p></div>');
+
+  /* Внешний iframe не отдаёт свои ошибки, поэтому страховка — таймаут загрузки. */
+  const waitEl = document.getElementById(frameId + "-wait");
+  const iframe = document.getElementById(frameId);
+  cur.timer = setTimeout(() => {
+    if (cur.sourceUrl && waitEl && document.body.contains(waitEl)) {
+      iframe.removeAttribute("id");
+      playerError("load");
+    }
+  }, CONFIG.PLAYER_LOAD_MS);
+  iframe.addEventListener("load", () => {
+    clearTimeout(cur.timer);
+    cur.timer = 0;
+    if (waitEl) waitEl.remove();
+  });
 }
 
 function remember() {
@@ -1104,7 +1203,13 @@ $("#v-title").addEventListener("click", e => {
     const w = store.d.watched[key(cur.it)] || {};
     setWatched(!w[wkey()]);
     renderTitle();
-  } else if (a === "fav") {
+  }
+  else if (a === "retry") play();
+  else if (a === "src-next") {
+    const list = CONFIG.sources || CONFIG.PLAYERS || [];
+    if (list.length > 1) { cur.src = (cur.src + 1) % list.length; renderTitle(); play(); }
+  }
+  else if (a === "fav") {
     const k = key(cur.it);
     const i = store.d.fav.findIndex(x => key(x) === k);
     if (i > -1) store.d.fav.splice(i, 1);
