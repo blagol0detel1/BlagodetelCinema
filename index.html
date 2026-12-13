@@ -149,6 +149,37 @@ main{padding-top:16px;padding-bottom:32px}
   width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
   background:var(--acc);color:var(--acc-ink);padding-left:4px;
 }
+
+/* ---------- источник плеера: компактные вкладки над окном ---------- */
+.srcbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;min-height:32px}
+.srctabs{display:flex;align-items:center;gap:4px;padding:3px;border:1px solid var(--line);border-radius:var(--r)}
+.srctab{
+  height:26px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;
+  border-radius:1px;font-size:var(--fs-1);font-weight:500;letter-spacing:.1em;
+  color:var(--dim);white-space:nowrap;
+}
+.srctab b{font-weight:600}
+.srctab i{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.7}
+.srctab[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
+.srcbadge{
+  display:inline-flex;align-items:center;gap:6px;padding:3px 8px;
+  border:1px solid var(--line);border-radius:var(--r);
+  font-size:var(--fs-1);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);
+}
+.srcbadge::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--line2)}
+.srcbadge.on::before{background:var(--acc)}
+
+/* ---------- площадка Kinobox ---------- */
+.kb{position:absolute;inset:0;background:#000}
+/* подсказка «плеер не появился»: лежит внутри черного окна */
+.kb-hint{
+  position:absolute;left:0;right:0;bottom:0;margin:0;padding:0 16px 12px;
+  font-size:var(--fs-1);line-height:1.4;color:var(--dim2);text-align:center;
+  pointer-events:none;
+}
+.pbox .pmsg{z-index:2}
+.pbox .pmsg h3{font-size:var(--fs-3);line-height:1.25}
+
 .pnores{position:absolute;inset:0;display:grid;place-items:center;padding:16px;text-align:center;color:var(--dim);font-size:var(--fs-2);background:var(--s2)}
 .pmsg{
   position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:8px;
@@ -291,6 +322,10 @@ main{padding-top:16px;padding-bottom:32px}
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 4.5l2.35 4.9 5.4.72-3.98 3.72.99 5.36L12 16.7l-4.76 2.5.99-5.36L4.25 10.1l5.4-.72z" stroke-linejoin="round"/></svg>
       </button>
     </div>
+    <div class="srcbar">
+      <div class="srctabs" id="srcTabs" role="group" aria-label="Источник озвучки"></div>
+      <span class="srcbadge" id="srcBadge">RU</span>
+    </div>
     <div class="pbox" id="pbox"></div>
     <div id="pmeta"></div>
   </section>
@@ -315,6 +350,17 @@ main{padding-top:16px;padding-bottom:32px}
       <button class="btn2" id="keyClear" type="button">Удалить ключ</button>
     </div>
     <p class="hint" style="margin-top:24px">Без ключа сайт показывает демонстрационный каталог: интерфейс, серии и плеер работают, но данные ненастоящие.</p>
+
+    <form class="form" id="kbForm" autocomplete="off">
+      <label for="kbIn">URL скрипта Kinobox</label>
+      <input class="kinput" id="kbIn" type="url" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://kinobox.tv/kinobox.min.js">
+      <button class="cta" type="submit">Сохранить</button>
+      <p class="note" id="kbNote" role="status"></p>
+    </form>
+    <p class="hint">Агрегатор озвучек для вкладки <b>RU (Kinobox)</b>. Скрипт грузится только при нажатии «Смотреть».
+      Если сервис переедет на новый домен, впиши здесь новый адрес — код править не нужно.
+      Сброс на <a href="#" id="kbReset">https://kinobox.tv/kinobox.min.js</a>.</p>
+    <div class="status"><i id="kbDot"></i><span id="kbState">Kinobox: адрес по умолчанию</span></div>
   </section>
 </main>
 
@@ -349,8 +395,11 @@ const CONFIG = {
   STORAGE_KEY: "kino_db_v1",             // НЕ менять: структура БД зафиксирована
 
   /* --- плеер --- */
-  // sandbox намеренно оставлен; не убирать без отдельной просьбы
-  SANDBOX: "allow-scripts allow-same-origin allow-presentation allow-fullscreen",
+  // sandbox намеренно оставлен; не убирать без отдельной просьбы.
+  // allow-fullscreen в списке флагов не существует (полноэкранный режим
+  // разрешает allow="fullscreen" на самом iframe) — лишний флаг давал
+  // ошибку парсинга в консоли на каждом плеере.
+  SANDBOX: "allow-scripts allow-same-origin allow-presentation",
   // порядок и есть приоритет: sources[0] — основной, остальные — запасные
   // {tmdbId} {season} {episode}; старые {tmdb_id} {imdb_id} тоже понимаются
   sources: [
@@ -361,6 +410,20 @@ const CONFIG = {
     }
   ],
   PLAYER_LOAD_MS: 12000,                 // ждём загрузку iframe до показа «не загрузился»
+
+  /* --- источник «RU»: агрегатор плееров Kinobox -------------------------
+     KINOXBOX_URL      — адрес скрипта; меняется и в «Настройках» (без правки кода)
+     KINOBOX_STORAGE   — отдельный ключ localStorage, kino_db_v1 не трогаем
+     KINOBOX_SRC_STORAGE — какая вкладка источника выбрана (RU / ENG)
+     KINOBOX_PLAYER_MS — сколько ждём появления плеера, потом подсказка
+     KINOBOX_MENU      — опции меню агрегатора (если версия скрипта их понимает,
+                         лишние поля она игнорирует и покажет свой дефолт)
+     ---------------------------------------------------------------------- */
+  KINOBOX_URL: "https://kinobox.tv/kinobox.min.js",
+  KINOBOX_STORAGE: "kino_kinobox_url",
+  SRC_STORAGE: "kino_src_v1",
+  KINOBOX_PLAYER_MS: 15000,
+  KINOBOX_MENU: { enable: true, default: "menu_list", mobile: "menu_button" },
 
   /* --- СЛОТ ПОД ДОПОЛНИТЕЛЬНЫЙ API (необязательно) ---------------------
      Каталог и карточки уже живут на TMDB. Если появится свой источник —
@@ -420,6 +483,43 @@ function revalidateDemo() { DEMO = !CONFIG.TMDB_KEY; }
 
 CONFIG.TMDB_KEY = savedKey() || CONFIG.TMDB_KEY;
 let DEMO = !CONFIG.TMDB_KEY;
+
+/* ============================================================
+   ИСТОЧНИКИ ПЛЕЕРА
+   "ru"  — Kinobox, агрегатор плееров с русской озвучкой (основной)
+   "eng" — YapGrid, отдельный iframe (запасной, логика прежняя)
+   Выбор живёт в localStorage; недоступный ID из хранилища не ломает экран.
+   ============================================================ */
+const SRCS = [
+  { id: "ru", lang: "RU", name: "Kinobox", title: "Kinobox — агрегатор плееров с русской озвучкой" },
+  { id: "eng", lang: "ENG", name: "Yapgrid", title: "Yapgrid — запасной источник" }
+];
+function savedSrc() {
+  try {
+    const v = localStorage.getItem(CONFIG.SRC_STORAGE);
+    return SRCS.some(s => s.id === v) ? v : SRCS[0].id;
+  } catch (e) { return SRCS[0].id; }
+}
+function storeSrc(id) { try { localStorage.setItem(CONFIG.SRC_STORAGE, id); } catch (e) {} }
+/* при смене адреса скрипта старую фабрику считаем чужой */
+function kbInvalidate() {
+  kb.state = "idle";
+  kb.url = "";
+  const old = document.getElementById("kinoboxScript");
+  if (old) old.remove();
+}
+/* адрес скрипта Kinobox: «Настройки» → ключ, иначе CONFIG */
+function savedKbUrl() {
+  try { return localStorage.getItem(CONFIG.KINOBOX_STORAGE) || ""; } catch (e) { return ""; }
+}
+function storeKbUrl(v) {
+  const u = String(v || "").trim();
+  try {
+    if (u) localStorage.setItem(CONFIG.KINOBOX_STORAGE, u);
+    else localStorage.removeItem(CONFIG.KINOBOX_STORAGE);
+  } catch (e) {}
+}
+function kbUrl() { return savedKbUrl() || CONFIG.KINOBOX_URL; }
 
 /* ============================================================
    Демо-данные (режим без ключа)
@@ -820,11 +920,12 @@ document.querySelector(".nav").addEventListener("click", e => {
 addEventListener("popstate", () => {
   cur = null;
   $("#pbox").innerHTML = "";
+  kbTeardown();
   show(tab);
 });
 
 /* ============================================================
-   НАСТРОЙКИ: ключ TMDB
+   НАСТРОЙКИ: ключ TMDB + адрес скрипта Kinobox
    ============================================================ */
 function renderSettings() {
   const has = !!CONFIG.TMDB_KEY;
@@ -836,7 +937,54 @@ function renderSettings() {
   $("#keyNote").textContent = "";
   $("#keyNote").className = "note";
   $("#keyClear").classList.toggle("hide", !has);
+
+  const custom = savedKbUrl();
+  $("#kbIn").value = kbUrl();
+  $("#kbNote").textContent = "";
+  $("#kbNote").className = "note";
+  const ready = !!kinoboxCtor();
+  $("#kbDot").classList.toggle("on", ready);
+  $("#kbState").textContent = ready
+    ? "Kinobox подключён: плеер готов"
+    : custom
+      ? "Kinobox: свой адрес (" + custom + ")"
+      : "Kinobox: адрес по умолчанию";
 }
+
+/* Адрес должен быть https/http и заканчиваться на .js: опечатка
+   в настройках не должна тихо ломать плеер на всех тайтлах. */
+function validateKbUrl(s) {
+  const v = String(s || "").trim();
+  if (!v) return "Введи адрес скрипта.";
+  let u;
+  try { u = new URL(v); } catch (e) { return "Это не похоже на адрес. Нужен вида https://…/kinobox.min.js"; }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return "Поддерживаются только https:// и http://.";
+  if (!/\.js$/i.test(u.pathname)) return "Адрес должен указывать на .js файл.";
+  return "";
+}
+
+$("#kbForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const v = $("#kbIn").value.trim();
+  const err = validateKbUrl(v);
+  const note = $("#kbNote");
+  if (err) { note.className = "note bad"; note.textContent = err; return; }
+  storeKbUrl(v);
+  /* адрес сменился — старый скрипт и адрес ошибки больше не актуальны */
+  kbInvalidate();
+  renderSettings();
+  $("#kbNote").className = "note ok";
+  $("#kbNote").textContent = "Сохранено. Новый адрес подхватится при следующем «Смотреть».";
+});
+
+$("#kbReset").addEventListener("click", e => {
+  e.preventDefault();
+  storeKbUrl("");
+  kbInvalidate();
+  renderSettings();
+  $("#kbNote").className = "note";
+  $("#kbNote").textContent = "Сброшено на адрес по умолчанию.";
+});
 
 /* подсказка на главном, пока ключа нет */
 function renderSetupHint() {
@@ -924,15 +1072,17 @@ async function openTitle(it, season, episode, autoplay) {
     it: Object.assign({}, it),
     season: season || 1,
     episode: episode || 1,
-    src: 0,
     seasons: [],
-    imdb: "",
+    srcId: savedSrc(),    // "ru" (Kinobox) | "eng" (Yapgrid); выбор помнится
+    imdb: "",             // внешний IMDb ID из TMDB; "" → поиск по названию
+    imdbState: "idle",    // idle | loading | ok | none
+    imdbReq: null,        // промис external_ids, чтобы play() мог его дождаться
     runtime: 0,
     director: "",
     cast: [],
     playing: false,
     playerAsk: false,     // пользователь сам нажал «Смотреть»
-    playerErr: "",        // "" | "noSrc" | "load" | "plError"
+    playerErr: "",        // "" | "noSrc" | "load" | "demo"
     sourceUrl: "",
     timer: 0,
     loadErr: null
@@ -944,16 +1094,40 @@ async function openTitle(it, season, episode, autoplay) {
 
   try {
     if (DEMO) {
+      c.imdbState = "none";
       if (it.type === "tv") c.seasons = it.seasons || DEMO_SEASONS;
       if (it.type === "movie") c.runtime = 0;
     } else {
-      /* 0:2:0 — отрисовываем части деталей сразу, как приходят */
+      /* 0:2:0 — отрисовываем части деталей сразу, как приходят.
+         external_ids едет отдельным запросом: у российских сериалов
+         и шоу imdb_id часто нет, и это не ошибка. */
+      c.imdbState = "loading";
+      c.imdbReq = tmdb("/" + it.type + "/" + it.id + "/external_ids")
+        .then(x => {
+          const v = x && typeof x.imdb_id === "string" ? x.imdb_id.trim() : "";
+          if (!/^tt\d+$/i.test(v)) return "";
+          return v.toLowerCase();
+        })
+        .catch(() => "")
+        .then(v => {
+          if (cur === c) {
+            c.imdb = v || "";
+            c.imdbState = v ? "ok" : "none";
+          }
+          return v;
+        });
+
       const base = titleDetails(it.type, it.id).then(d => {
         if (cur !== c) return;
-        c.imdb = (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || "";
+        /* запасной путь: append_to_response=external_ids в тех же деталях */
+        if (!c.imdb) {
+          const v = (d.external_ids && d.external_ids.imdb_id) || d.imdb_id || "";
+          if (/^tt\d+$/i.test(String(v))) { c.imdb = String(v).toLowerCase(); c.imdbState = "ok"; }
+        }
         if (d.overview) c.it.overview = d.overview;
         if (d.vote_average) c.it.rating = Math.round(d.vote_average * 10) / 10;
         if (d.runtime) c.runtime = d.runtime;
+        if (d.title || d.name) c.it.title = d.title || d.name;
         if (it.type === "tv" && Array.isArray(d.seasons)) {
           c.seasons = d.seasons
             .filter(s => s.season_number > 0 && s.episode_count > 0)
@@ -988,12 +1162,15 @@ async function openTitle(it, season, episode, autoplay) {
 
 function resetPlayer() {
   if (cur && cur.timer) { clearTimeout(cur.timer); cur.timer = 0; }
+  kbTeardown();
+  kbClearHint();
   if (cur) { cur.playerErr = ""; cur.sourceUrl = ""; }
   const it = cur.it;
   const media = it.poster ? ' style="background-image:url(&quot;' + esc(posterOf(it, "w780")) + '&quot;)"' : "";
   $("#pbox").innerHTML =
     '<button class="pcover" type="button" data-act="play" aria-label="Смотреть ' + esc(it.title) + '"' + media + ">"
     + '<span class="play">' + ICON.play + "</span></button>";
+  renderSrc();
 }
 
 const wkey = () => cur.season + "-" + cur.episode;
@@ -1056,12 +1233,25 @@ function renderTitle() {
       + "</div></div>";
   }
 
-  const sources = CONFIG.sources.map((p, i) =>
-    '<button class="chip" type="button" data-act="src" data-i="' + i + '" aria-pressed="' + (i === cur.src) + '">' + esc(p.name) + "</button>"
-  ).join("");
-  h += '<div class="block"><h2 class="h3">Источник</h2><div class="chips">' + sources + "</div></div>";
-
   $("#pmeta").innerHTML = h;
+  renderSrc();
+}
+
+/* Вкладки источника живут над плеером и вне #pbox, поэтому их можно
+   перерисовывать, не задевая сам плеер. */
+function renderSrc() {
+  if (!cur) return;
+  if (!SRCS.some(s => s.id === cur.srcId)) cur.srcId = savedSrc();
+  $("#srcTabs").innerHTML = SRCS.map(s =>
+    '<button class="srctab" type="button" role="button" data-act="src-tab" data-src="' + s.id + '"'
+    + ' aria-pressed="' + (s.id === cur.srcId) + '" title="' + esc(s.title) + '">'
+    + "<b>" + esc(s.lang) + "</b><i></i>" + esc(s.name) + "</button>"
+  ).join("");
+  const on = SRCS.find(s => s.id === cur.srcId) || SRCS[0];
+  const badge = $("#srcBadge");
+  badge.textContent = on.lang;
+  badge.classList.toggle("on", on.id === "ru");
+  badge.title = on.title;
 }
 
 /* {tmdbId} {season} {episode}; старые {tmdb_id} {imdb_id} понимаются.
@@ -1089,39 +1279,265 @@ function playerUrl() {
   return fillTemplate(cur.it.type === "tv" ? s.tv : s.movie, cur.it, cur.season, cur.episode);
 }
 
+/* ============================================================
+   KINOBOX — агрегатор плееров (вкладка RU)
+   Скрипт грузится лениво и только при нажатии «Смотреть».
+   Контейнер .kinobox_player подменяется целиком перед каждой
+   инициализацией — старые iframe уходят вместе с ним.
+   ============================================================ */
+const kb = {
+  state: "idle",       // idle | loading | ready | error
+  url: "",             // адрес последней попытки загрузки
+  waiters: [],         // кому сообщить о загрузке / ошибке
+  player: null,        // экземпляр, если init() вернул его
+  timer: 0,
+  token: 0             // защита от гонок при быстром переключении
+};
+
+/* Один из известных фабрик-API агрегатора. Разные версии скрипта
+   выставляют разные глобалы, поэтому проверяем по очереди. */
+function kinoboxCtor() {
+  const w = window;
+  const c = w.Kinobox || w.kinobox;
+  return typeof c === "function" ? c : null;
+}
+
+function kbSettle(ok, err) {
+  const list = kb.waiters.splice(0);
+  kb.state = ok ? "ready" : "error";
+  list.forEach(fn => { try { fn(ok ? null : err); } catch (e) {} });
+}
+
+/* Промис: скрипт под грузится один раз на адрес. Повторная
+   попытка после ошибки — по клику «Повторить». */
+function kinoboxLoad() {
+  const url = kbUrl();
+  /* фабрика уже на странице и грузили именно с этого адреса — не повторяем */
+  if (kinoboxCtor() && kb.url === url) {
+    kb.state = "ready";
+    return Promise.resolve();
+  }
+  if (kb.state === "ready" && kb.url === url) return Promise.resolve();
+  if (kb.state === "loading" && kb.url === url) return new Promise(res => kb.waiters.push(res));
+  if (kb.state === "error" && kb.url === url) {
+    return Promise.reject(new Error("Kinobox не загрузился: " + url));
+  }
+
+  kb.url = url;
+  kb.state = "loading";
+  return new Promise((resolve, reject) => {
+    kb.waiters.push(err => err ? reject(err) : resolve());
+
+    const done = ok => { clearTimeout(kb.timer); kb.timer = 0; if (ok) kbSettle(true); else kbSettle(false, new Error("Скрипт Kinobox не загрузился")); };
+    kb.timer = setTimeout(() => done(false), CONFIG.NET.TIMEOUT_MS);
+
+    let el = document.getElementById("kinoboxScript");
+    if (el && el.getAttribute("src") !== url) { el.remove(); el = null; }
+    if (!el) {
+      el = document.createElement("script");
+      el.id = "kinoboxScript";
+      el.src = url;
+      el.async = true;
+      el.referrerPolicy = "no-referrer";
+      el.addEventListener("load", () => done(!kinoboxCtor() ? false : true));
+      el.addEventListener("error", () => { el.remove(); done(false); });
+      document.head.appendChild(el);
+    }
+  });
+}
+
+/* В каком «наречии» отдать поиск. У агрегаторов встречаются
+   основные имена (imdb / title / year) и короткие (imdbId / kinopoiskId).
+   Пустые ключи не кладём: агрегатор может принять "" за поисковую строку. */
+function kbSearch(it, imdb) {
+  const title = String(it.title || "").trim();
+  const year = String(it.year || "").slice(0, 4);
+  const s = imdb ? { imdb: imdb, title: title } : { title: title };
+  if (year) s.year = year;
+  s.imdbId = imdb || undefined;
+  s.title_ru = title;
+  s.kinopoiskId = "";
+  if (!imdb) delete s.kinopoiskId;
+  Object.keys(s).forEach(k => { if (s[k] == null || s[k] === "") delete s[k]; });
+  return s;
+}
+
+function kbTeardown() {
+  kb.token++;
+  if (kb.timer) { clearTimeout(kb.timer); kb.timer = 0; }
+  kb.player = null;
+}
+
+/* Перерисовать площадку: контейнер получает новый id, поэтому
+   старый плеер снимается вместе с iframe-ами. */
+function kbMount() {
+  kbTeardown();
+  const id = "kbp-" + kb.token;
+  $("#pbox").innerHTML = '<div class="kb"><div class="kinobox_player" id="' + id + '"></div></div>';
+  return { id: id };
+}
+
+function kbSearchLine(imdb) {
+  return imdb ? "IMDb " + imdb : "поиск по названию";
+}
+
 const playerBox = html => { $("#pbox").innerHTML = html; };
+
+function playKinobox() {
+  if (!cur) return;
+  cur.playing = true;
+  cur.playerAsk = true;
+  cur.playerErr = "";
+  cur.sourceUrl = "";
+  remember();
+
+  if (DEMO) { playerError("demo"); return; }
+
+  const it = cur.it;
+  /* imdb_id мог ещё не догрузиться: ждём его, но не дольше 4 секунд.
+     Не пришёл — не страшно, ищем по названию и году. */
+  const pending = cur.imdbState === "loading" && cur.imdbReq
+    ? Promise.race([cur.imdbReq.catch(() => ""), new Promise(r => setTimeout(() => r(""), 4000))])
+    : Promise.resolve(String(cur.imdb || ""));
+
+  const seat = kbMount();
+  const token = kb.token;
+
+  kbWait("Ищу русскую озвучку…", "Kinobox");
+
+  Promise.all([kinoboxLoad(), pending]).then(([, imdbRaw]) => {
+    if (!cur || token !== kb.token) return;          // тайтл/вкладку уже сменили
+    const el = document.getElementById(seat.id);
+    if (!el || !document.body.contains(el)) return;
+    const Ctor = kinoboxCtor();
+    if (!Ctor) { throw new Error("Kinobox: фабрика не найдена"); }
+
+    /* imdb — основной ключ; без него (российские сериалы, шоу) —
+       поиск по русскому названию и году выпуска */
+    const imdb = String(imdbRaw || cur.imdb || "");
+    const search = kbSearch(it, imdb);
+    const opts = { search: search };
+    if (CONFIG.KINOBOX_MENU) opts.menu = CONFIG.KINOBOX_MENU;
+
+    kbClearHint();
+    kbWait("Загружаем плеер…", kbSearchLine(imdb));
+
+    try {
+      kb.player = new Ctor("#" + seat.id, opts).init();
+    } catch (e1) {
+      /* часть версий дефолтным экспортом делает старый вызов kinobox(sel, opts) */
+      try { kb.player = Ctor("#" + seat.id, opts); }
+      catch (e2) { throw new Error("Kinobox: плеер не инициализировался"); }
+    }
+
+    /* «плеер появился» — появление его iframe внутри нашей площадки */
+    const started = Date.now();
+    const tick = () => {
+      if (!cur || token !== kb.token) return;
+      const box = document.getElementById(seat.id);
+      if (!box || !document.body.contains(box)) return;
+      if (box.querySelector("iframe, video")) {
+        kbClearHint();
+        return;
+      }
+      if (Date.now() - started > CONFIG.KINOBOX_PLAYER_MS) { kbClearHint(true); return; }
+      kb.timer = setTimeout(tick, 500);
+    };
+    kb.timer = setTimeout(tick, 500);
+  }).catch(err => {
+    if (!cur || token !== kb.token) return;
+    const url = kb.url || kbUrl();
+    playerError("load", "Не удалось загрузить скрипт Kinobox (" + url + "). "
+      + "Проверь адрес в «Настройках» или переключись на ENG.");
+  });
+}
+
+/* Плашка поверх площадки: агрегатор ищет источники.
+   Снимается, как только внутри появился iframe/video. */
+function kbWait(text, sub) {
+  kbClearHint();
+  const box = document.getElementById("pbox");
+  if (!box) return;
+  const d = document.createElement("div");
+  d.className = "pmsg pmsg--wait";
+  d.id = "kbWait";
+  d.innerHTML = "<p>" + esc(text) + (sub ? " · " + esc(sub) : "") + "</p>";
+  box.appendChild(d);
+}
+
+/* Подсказка снизу: плеер не появился за отведённое время */
+function kbClearHint(noPlayer) {
+  const w = document.getElementById("kbWait");
+  if (w) w.remove();
+  const old = document.getElementById("kbHint");
+  if (old) old.remove();
+  if (!noPlayer) return;
+  const box = document.getElementById("pbox");
+  if (!box || !cur) return;
+  const h = document.createElement("p");
+  h.className = "kb-hint";
+  h.id = "kbHint";
+  h.textContent = "Kinobox не дал плеер. Попробуй ENG или другую серию.";
+  box.appendChild(h);
+}
 
 /* Панель вместо плеера: причина + кнопки. Ничего вне #pbox не трогает. */
 function playerPanel(kind, msg) {
-  const list = CONFIG.sources || CONFIG.PLAYERS || [];
+  const isRu = cur.srcId === "ru";
+  const other = isRu ? SRCS.find(s => s.id === "eng") : SRCS.find(s => s.id === "ru");
   $("#pbox").innerHTML =
     '<div class="pmsg">'
-    + "<h3>" + esc(kind === "noSrc" ? "Источник не задан" : "Плеер не загрузился") + "</h3>"
+    + "<h3>" + esc(kind === "noSrc" ? "Источник не задан" : kind === "demo" ? "Нужен ключ TMDB" : "Плеер не загрузился") + "</h3>"
     + "<p>" + esc(msg) + "</p>"
     + '<div class="pmsg-actions">'
-    + (list.length > 1
-      ? '<button class="btn2" type="button" data-act="src-next">Другой источник</button>' : "")
-    + (cur.sourceUrl
+    + (kind === "demo"
+      ? '<button class="btn2" type="button" data-act="open-settings">Открыть настройки</button>' : "")
+    + (other && kind !== "demo"
+      ? '<button class="btn2" type="button" data-act="src-next">К ' + esc(other.lang) + " (" + esc(other.name) + ")</button>" : "")
+    + (cur.sourceUrl && !isRu
       ? '<a class="btn2" href="' + esc(cur.sourceUrl) + '" target="_blank" rel="noopener noreferrer"'
         + (CONFIG.SANDBOX ? ' data-nb="1"' : "") + ">Открыть в новой вкладке</a>" : "")
     + '<button class="btn2" type="button" data-act="retry">Повторить</button>'
     + "</div></div>";
 }
 
-function playerError(kind) {
+function playerError(kind, msg) {
   if (!cur) return;
   if (cur.timer) { clearTimeout(cur.timer); cur.timer = 0; }
+  kbTeardown();
+  kbClearHint();
   cur.playerErr = kind;
   cur.playing = false;
-  playerPanel(kind, kind === "noSrc"
-    ? "Для этого тайтла в CONFIG.sources нет подходящего шаблона или не хватает {tmdbId}."
-    : "Источник не ответил. Попробуй другой, повторить или открыть во вкладке.");
+  playerPanel(kind, msg || (kind === "noSrc"
+    ? "Для этого тайтла нет подходящего источника: не хватает шаблона или ID."
+    : kind === "demo"
+      ? "Kinobox ищет тайтлы по реальному ID из TMDB. Задай ключ — и русская озвучка подключится."
+      : "Источник не ответил. Попробуй другой, повторить или открыть во вкладке."));
   if (kind === "noSrc") remember();
+}
+
+/* Смена вкладки: очищаем площадку и, если пользователь уже смотрел,
+   сразу поднимаем новый источник (episode/сезон подхватятся сами). */
+function setSrc(id) {
+  if (!cur || !SRCS.some(s => s.id === id) || cur.srcId === id) return;
+  cur.srcId = id;
+  storeSrc(id);
+  resetPlayer();
+  renderTitle();
+  if (cur.playing || cur.playerAsk) play();
 }
 
 function play() {
   if (!cur) return;
   if (cur.timer) { clearTimeout(cur.timer); cur.timer = 0; }
+  kbTeardown();
+  kbClearHint();
+  if (cur.srcId === "ru") { playKinobox(); return; }
+  playYap();
+}
+
+/* Запасной источник: прежняя логика iframe + таймаут загрузки */
+function playYap() {
   cur.playing = true;
   cur.playerAsk = true;
   cur.playerErr = "";
@@ -1195,7 +1611,7 @@ $("#v-title").addEventListener("click", e => {
   const a = b.dataset.act;
   if (a === "back") history.back();
   else if (a === "play") play();
-  else if (a === "src") { cur.src = +b.dataset.i; renderTitle(); if (cur.playing) play(); }
+  else if (a === "src-tab") setSrc(b.dataset.src);
   else if (a === "season") { cur.season = +b.dataset.n; cur.episode = 1; renderTitle(); if (cur.playing) play(); }
   else if (a === "ep") { cur.episode = +b.dataset.e; renderTitle(); play(); }
   else if (a === "next") nextEpisode();
@@ -1205,10 +1621,7 @@ $("#v-title").addEventListener("click", e => {
     renderTitle();
   }
   else if (a === "retry") play();
-  else if (a === "src-next") {
-    const list = CONFIG.sources || CONFIG.PLAYERS || [];
-    if (list.length > 1) { cur.src = (cur.src + 1) % list.length; renderTitle(); play(); }
-  }
+  else if (a === "src-next") setSrc(cur.srcId === "ru" ? "eng" : "ru");
   else if (a === "fav") {
     const k = key(cur.it);
     const i = store.d.fav.findIndex(x => key(x) === k);
