@@ -353,13 +353,13 @@ main{padding-top:16px;padding-bottom:32px}
 
     <form class="form" id="kbForm" autocomplete="off">
       <label for="kbIn">URL скрипта Kinobox</label>
-      <input class="kinput" id="kbIn" type="url" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://kinobox.tv/kinobox.min.js">
+      <input class="kinput" id="kbIn" type="url" inputmode="url" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="https://kinobox.tatnet.app/kinobox.js">
       <button class="cta" type="submit">Сохранить</button>
       <p class="note" id="kbNote" role="status"></p>
     </form>
     <p class="hint">Агрегатор озвучек для вкладки <b>RU (Kinobox)</b>. Скрипт грузится только при нажатии «Смотреть».
       Если сервис переедет на новый домен, впиши здесь новый адрес — код править не нужно.
-      Сброс на <a href="#" id="kbReset">https://kinobox.tv/kinobox.min.js</a>.</p>
+      Сброс на <a href="#" id="kbReset">https://kinobox.tatnet.app/kinobox.js</a>.</p>
     <div class="status"><i id="kbDot"></i><span id="kbState">Kinobox: адрес по умолчанию</span></div>
   </section>
 </main>
@@ -412,14 +412,14 @@ const CONFIG = {
   PLAYER_LOAD_MS: 12000,                 // ждём загрузку iframe до показа «не загрузился»
 
   /* --- источник «RU»: агрегатор плееров Kinobox -------------------------
-     KINOXBOX_URL      — адрес скрипта; меняется и в «Настройках» (без правки кода)
+     KINOXBOX_URL      — адрес скрипта по умолчанию (константа в коде);
      KINOBOX_STORAGE   — отдельный ключ localStorage, kino_db_v1 не трогаем
      KINOBOX_SRC_STORAGE — какая вкладка источника выбрана (RU / ENG)
      KINOBOX_PLAYER_MS — сколько ждём появления плеера, потом подсказка
      KINOBOX_MENU      — опции меню агрегатора (если версия скрипта их понимает,
                          лишние поля она игнорирует и покажет свой дефолт)
      ---------------------------------------------------------------------- */
-  KINOBOX_URL: "https://kinobox.tv/kinobox.min.js",
+  KINOBOX_URL: "https://kinobox.tatnet.app/kinobox.js",
   KINOBOX_STORAGE: "kino_kinobox_url",
   SRC_STORAGE: "kino_src_v1",
   KINOBOX_PLAYER_MS: 15000,
