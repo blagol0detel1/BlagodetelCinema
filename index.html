@@ -344,7 +344,8 @@ main{padding-top:16px;padding-bottom:32px}
     </form>
     <p class="hint">Где взять: зарегистрируйся на <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener noreferrer">themoviedb.org</a>,
       затем <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">Настройки → API</a> → «API Key (v3 auth)».
-      Ключ хранится только у тебя в браузере, отдельно от истории просмотров.</p>
+      Ключ хранится только у тебя в браузере, отдельно от истории просмотров.
+      Если TMDB напрямую недоступен, запросы идут через публичные зеркала без регистрации — им передаётся ключ.</p>
     <div class="status"><i id="keyDot"></i><span id="keyState">Демо-режим: ключ не задан</span></div>
     <div class="actions">
       <button class="btn2" id="keyClear" type="button">Удалить ключ</button>
@@ -386,7 +387,21 @@ const CONFIG = {
   TMDB_KEY: "",                          // ПУСТО намеренно: ключ вводится в «Настройках» и живёт отдельно от kino_db_v1
   TMDB_KEY_STORAGE: "kino_tmdb_key",     // сюда пишется ключ из экрана настроек
   TMDB_API: "https://api.themoviedb.org/3",
+  /* Запасные публичные адреса TMDB (регистрация не нужна). Используются,
+     только когда прямой адрес недоступен из сети. Запрос к ним, как и к
+     официальному API, идёт с api_key: владелец зеркала видит этот ключ. */
+  TMDB_API_MIRRORS: [
+    "https://apitmdb.cubnotrip.top/3",
+    "https://apitmdb.cub.best/3",
+    "https://apitmdb.cub.black/3"
+  ],
+  TMDB_PROXY_TIMEOUT_MS: 7000,
   TMDB_IMG: "https://image.tmdb.org/t/p/",
+  TMDB_IMG_MIRROR: "https://imagetmdb.com/t/p/", // зеркало постеров без регистрации
+  TMDB_IMG_FALLBACKS: [
+    "https://nl.imagetmdb.com/t/p/",
+    "https://pl.imagetmdb.com/t/p/"
+  ],
   TMDB_KEY_URL: "https://www.themoviedb.org/settings/api",  // где взять ключ
   LANG: "ru-RU",
   REGION: "RU",
@@ -541,7 +556,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const key = it => it.type + ":" + it.id;
 const pad = n => String(n).padStart(2, "0");
-const img = (p, sz) => p ? CONFIG.TMDB_IMG + (sz || "w342") + p : "";
+/* Постеры отдаём через доступное зеркало: image.tmdb.org без VPN не открывается. */
+const img = (p, sz) => p ? CONFIG.TMDB_IMG_MIRROR + (sz || "w342") + "/" + String(p).replace(/^\/+/, "") : "";
 /* монограмма для тайтлов без постера: «Дюна: часть вторая» → ДЧ */
 const mono = t => {
   const words = String(t || "").replace(/[^\p{L}\p{N}\s]/gu, " ").trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -628,15 +644,38 @@ async function request(url, opts) {
   }
 }
 
-function tmdbUrl(path, params) {
-  const u = new URL(CONFIG.TMDB_API + path);
-  const q = new URLSearchParams(Object.assign({ api_key: CONFIG.TMDB_KEY, language: CONFIG.LANG }, params || {}));
+function tmdbUrl(path, params, key, base) {
+  const u = new URL((base || CONFIG.TMDB_API) + path);
+  const q = new URLSearchParams(Object.assign({ api_key: key == null ? CONFIG.TMDB_KEY : key, language: CONFIG.LANG }, params || {}));
   /* убираем пустые параметры, чтобы не мусорить в URL */
   Array.from(q.keys()).forEach(k => { if (q.get(k) === "" || q.get(k) === "undefined") q.delete(k); });
   u.search = q.toString();
   return u.toString();
 }
-function tmdb(path, params) { return request(tmdbUrl(path, params)); }
+/* Сначала пробуем официальный API; если сеть его не пускает — публичные
+   зеркала по очереди. Рабочий адрес запоминаем, чтобы не терять время
+   на недоступный маршрут при каждом следующем запросе. */
+let tmdbMirror = 0;
+async function tmdb(path, params, key) {
+  const bases = [CONFIG.TMDB_API].concat(CONFIG.TMDB_API_MIRRORS || []);
+  let lastErr;
+  for (let i = tmdbMirror; i < bases.length; i++) {
+    try {
+      const data = await request(tmdbUrl(path, params, key, bases[i]), {
+        timeout: i ? CONFIG.TMDB_PROXY_TIMEOUT_MS : CONFIG.NET.TIMEOUT_MS
+      });
+      tmdbMirror = i;
+      return data;
+    } catch (e) {
+      lastErr = e;
+      /* 400/401/404 — ответ самого TMDB (например, неверный ключ):
+         другое зеркало ситуацию не изменит. Остальное — сбой маршрута. */
+      if (!(e instanceof ApiError) || e.code === "parse" || e.status === 400 || e.status === 401 || e.status === 404) throw e;
+    }
+  }
+  tmdbMirror = 0;
+  throw lastErr || new ApiError("TMDB недоступен", "offline");
+}
 
 /* Запрос к твоему собственному API (когда заполнишь CONFIG.EXTRA_API). */
 function extra(path, params) {
@@ -659,10 +698,13 @@ function posterOf(r, size) {
   const p = r.poster || r.poster_path;
   const raw = typeof p === "string" ? p : (p && (p.thumb_url || p.url)) || "";
   if (raw) {
-    if (/^https?:\/\//.test(raw)) return raw;
+    if (/^https?:\/\//.test(raw)) {
+      /* старые записи в истории/избранном хранят прямые ссылки TMDB */
+      return raw.replace(/^https?:\/\/(?:image\.tmdb\.org|imagetmdb\.com)\/t\/p\//i, CONFIG.TMDB_IMG_MIRROR);
+    }
     if (raw.charAt(0) === "/") return img(raw, size);
     /* пришёл уже с размером, напр. «w342/abc.jpg» */
-    if (/^(w\d+|original)\//.test(raw)) return CONFIG.TMDB_IMG + raw;
+    if (/^(w\d+|original)\//.test(raw)) return CONFIG.TMDB_IMG_MIRROR + raw;
     return img(raw.charAt(0) === "/" ? raw : "/" + raw, size);
   }
   /* запасной вариант: маленькие картинки списком */
@@ -744,10 +786,19 @@ function card(it) {
     + "</button>";
 }
 const skeleton = () => '<span class="sk"></span>'.repeat(6);
-/* битые постеры не оставляют дырок в сетке */
+/* Если зеркало не отдало постер, переключаемся на следующее; после
+   последней неудачи убираем картинку, чтобы не оставлять дырку в сетке. */
 document.addEventListener("error", e => {
   const t = e.target;
-  if (t && t.tagName === "IMG" && t.parentNode && t.parentNode.classList.contains("poster")) t.remove();
+  if (!t || t.tagName !== "IMG" || !t.parentNode || !t.parentNode.classList.contains("poster")) return;
+  const src = t.getAttribute("src") || "";
+  const bases = [CONFIG.TMDB_IMG_MIRROR].concat(CONFIG.TMDB_IMG_FALLBACKS || []);
+  const base = bases.find(b => src.indexOf(b) === 0);
+  if (base) {
+    const next = bases[bases.indexOf(base) + 1];
+    if (next) { t.src = next + src.slice(base.length); return; }
+  }
+  t.remove();
 }, true);
 
 function gridHTML(list, emptyText) {
@@ -886,6 +937,7 @@ $("#resume").addEventListener("click", e => {
    ЭКРАНЫ И НАВИГАЦИЯ
    ============================================================ */
 let view = "catalog", tab = "catalog", cur = null;
+let navAfterBack = null; // какую вкладку открыть после выхода из настроек
 
 function show(v) {
   view = v;
@@ -914,10 +966,34 @@ document.querySelector(".nav").addEventListener("click", e => {
   const t = b.dataset.tab;
   if (t === tab && view === t) return;
   tab = t;
-  /* из настроек выходим через историю, чтобы кнопка «назад» вела себя ожидаемо */
-  if (cur || view === "settings") history.back(); else show(tab);
+  if (view === "settings") {
+    /* Сначала закрываем настройки через историю, затем показываем выбранную
+       вкладку. Если записи настроек в истории нет — просто переключаем экран. */
+    if (history.state && history.state.kino === "settings") {
+      navAfterBack = t;
+      history.back();
+    } else show(tab);
+    return;
+  }
+  /* из карточки фильма возвращаемся на выбранную вкладку */
+  if (cur) history.back(); else show(tab);
 });
-addEventListener("popstate", () => {
+
+addEventListener("popstate", e => {
+  const afterNav = navAfterBack;
+  navAfterBack = null;
+  if (afterNav) {
+    cur = null;
+    $("#pbox").innerHTML = "";
+    kbTeardown();
+    show(afterNav);
+    return;
+  }
+  const state = e.state && e.state.kino;
+  /* вернулись из настроек на карточку фильма — она ещё открыта под ними */
+  if (state === "title" && cur) { show("title"); return; }
+  /* перешли по истории вперёд на настройки */
+  if (state === "settings") { show("settings"); return; }
   cur = null;
   $("#pbox").innerHTML = "";
   kbTeardown();
@@ -1021,7 +1097,7 @@ $("#keyForm").addEventListener("submit", async e => {
   note.className = "note"; note.textContent = "Проверяю ключ…";
   try {
     /* дешёвый запрос: /configuration — если ключ неверный, придёт 401 */
-    await request(tmdbUrl("/configuration", {}).replace(/&?api_key=[^&]*/, "") + "&api_key=" + encodeURIComponent(v));
+    await tmdb("/configuration", {}, v);
     storeKey(v);
     $("#keyNote").className = "note ok"; $("#keyNote").textContent = "Ключ сохранён, каталог обновлён.";
     setTimeout(() => applyKey(), 500);
@@ -1043,8 +1119,18 @@ $("#keyClear").addEventListener("click", () => {
   applyKey();
 });
 
+/* Единый выход из настроек: стрелка «назад», повторное нажатие на шестерёнку
+   и нижние вкладки используют историю, поэтому браузерный «назад» работает так же. */
+function closeSettings() {
+  if (view !== "settings") return;
+  if (history.state && history.state.kino === "settings") history.back();
+  else show(tab);
+}
+$("#v-settings").addEventListener("click", e => {
+  if (e.target.closest('[data-act="close-settings"]')) closeSettings();
+});
 $("#setBtn").addEventListener("click", () => {
-  if (view === "settings") { history.back(); return; }
+  if (view === "settings") { closeSettings(); return; }
   history.pushState({ kino: "settings" }, "");
   show("settings");
 });
